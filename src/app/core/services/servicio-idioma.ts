@@ -45,7 +45,8 @@ export class ServicioIdioma {
   traducir(texto: string): string {
     const etiqueta = Object.hasOwn(etiquetasInternas, texto) ? etiquetasInternas[texto] : texto;
     return this.idioma() === 'eu'
-      ? (traduccionesEuskera[etiqueta] ?? traduccionesEuskera[texto] ?? etiqueta) : etiqueta;
+      ? (traduccionesEuskera[etiqueta] ?? traduccionesEuskera[texto] ?? etiqueta)
+      : etiqueta;
   }
 
   private recuperar(): Idioma {

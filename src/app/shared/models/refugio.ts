@@ -6,7 +6,7 @@ export const estadosRefugio = [
   { clave: 'seguimiento', etiqueta: 'Seguimiento' },
   { clave: 'estable', etiqueta: 'Estable' },
 ] as const;
-export type EstadoRefugio = typeof estadosRefugio[number]['clave'];
+export type EstadoRefugio = (typeof estadosRefugio)[number]['clave'];
 export const permisosRefugio = [
   { clave: 'movimientos', etiqueta: 'Registrar entradas y salidas' },
   { clave: 'consultas', etiqueta: 'Registrar consultas' },
@@ -14,7 +14,7 @@ export const permisosRefugio = [
   { clave: 'dosis', etiqueta: 'Registrar dosis' },
   { clave: 'ficha', etiqueta: 'Editar ficha' },
 ] as const;
-export type PermisoRefugio = typeof permisosRefugio[number]['clave'];
+export type PermisoRefugio = (typeof permisosRefugio)[number]['clave'];
 
 export interface MovimientoRefugio {
   id: number;
@@ -64,6 +64,8 @@ export interface DocumentoSalida {
 
 /** Un movimiento posterior el mismo día se guarda después del anterior. */
 export function presenteEn(animal: AnimalRefugio, fecha?: string): boolean {
-  const movimientos = fecha ? animal.movimientos.filter(m => m.fecha <= fecha) : animal.movimientos;
+  const movimientos = fecha
+    ? animal.movimientos.filter((m) => m.fecha <= fecha)
+    : animal.movimientos;
   return movimientos.at(-1)?.tipo === 'entrada';
 }

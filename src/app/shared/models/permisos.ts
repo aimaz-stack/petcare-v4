@@ -5,8 +5,11 @@ export const permisosMascota = [
   { clave: 'agenda', etiqueta: 'Marcar tareas como realizadas' },
 ] as const;
 
-export type PermisoMascota = typeof permisosMascota[number]['clave'];
+export type PermisoMascota = (typeof permisosMascota)[number]['clave'];
 
-export function puedeCuidar(mascota: { permiso: string; permisos?: PermisoMascota[] } | null | undefined, permiso: PermisoMascota): boolean {
+export function puedeCuidar(
+  mascota: { permiso: string; permisos?: PermisoMascota[] } | null | undefined,
+  permiso: PermisoMascota,
+): boolean {
   return mascota?.permiso === 'propietario' || Boolean(mascota?.permisos?.includes(permiso));
 }

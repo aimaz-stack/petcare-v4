@@ -10,21 +10,27 @@ registerLocaleData(es);
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withViewTransitions({
-      skipInitialTransition: true,
-      onViewTransitionCreated: ({ transition, from, to }) => {
-        const recorrido = (ruta: typeof from) => {
-          const segmentos: string[] = [];
-          for (let actual: typeof ruta | null = ruta; actual; actual = actual.firstChild) {
-            segmentos.push(...actual.url.map(segmento => segmento.path));
+    provideRouter(
+      routes,
+      withViewTransitions({
+        skipInitialTransition: true,
+        onViewTransitionCreated: ({ transition, from, to }) => {
+          const recorrido = (ruta: typeof from) => {
+            const segmentos: string[] = [];
+            for (let actual: typeof ruta | null = ruta; actual; actual = actual.firstChild) {
+              segmentos.push(...actual.url.map((segmento) => segmento.path));
+            }
+            return segmentos.join('/');
+          };
+          if (
+            globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+            recorrido(from) === recorrido(to)
+          ) {
+            transition.skipTransition();
           }
-          return segmentos.join('/');
-        };
-        if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches || recorrido(from) === recorrido(to)) {
-          transition.skipTransition();
-        }
-      },
-    })),
+        },
+      }),
+    ),
     provideHttpClient(
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
     ),

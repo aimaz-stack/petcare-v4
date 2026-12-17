@@ -12,15 +12,23 @@ export class ServicioTema {
     effect(() => {
       const oscuro = this.oscuro();
       this.documento.documentElement.classList.toggle('tema-oscuro', oscuro);
-      try { this.documento.defaultView?.localStorage.setItem(this.clave, oscuro ? 'oscuro' : 'claro'); }
-      catch { /* La preferencia sigue disponible para esta sesión. */ }
+      try {
+        this.documento.defaultView?.localStorage.setItem(this.clave, oscuro ? 'oscuro' : 'claro');
+      } catch {
+        /* La preferencia sigue disponible para esta sesión. */
+      }
     });
   }
 
-  alternar() { this.oscuroActual.update(valor => !valor); }
+  alternar() {
+    this.oscuroActual.update((valor) => !valor);
+  }
 
   private recuperar() {
-    try { return this.documento.defaultView?.localStorage.getItem(this.clave) === 'oscuro'; }
-    catch { return false; }
+    try {
+      return this.documento.defaultView?.localStorage.getItem(this.clave) === 'oscuro';
+    } catch {
+      return false;
+    }
   }
 }
