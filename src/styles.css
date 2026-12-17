@@ -42,9 +42,9 @@ input[type=checkbox] { width: auto; accent-color: var(--verde); }
 .selector-compacto { max-width: 130px; }
 .enlaces-modulo { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 30px; }
 .retrato { background: #e9efdf; overflow: hidden; }
-.retrato img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.retrato img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .avatar-mascota { overflow: hidden; }
-.avatar-mascota img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-mascota img { width: 100%; height: 100%; object-fit: contain; }
 .cargar-foto { cursor: pointer; position: relative; }
 .cargar-foto input { width: 1px; height: 1px; opacity: 0; position: absolute; }
 .cargar-foto:focus-within { outline: 3px solid #ba7953; }
