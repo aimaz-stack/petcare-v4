@@ -7,6 +7,8 @@ export const traduccionesEuskera: Readonly<Record<string, string>> = {
   Inicio: 'Hasiera',
   'Mis mascotas': 'Nire maskotak',
   'Historial veterinario': 'Albaitaritza-historiala',
+  'Histórico de pesos': 'Pisuaren historikoa',
+  'Evolución del peso (kg)': 'Pisuaren bilakaera (kg)',
   Historial: 'Historiala',
   Tratamientos: 'Tratamenduak',
   Calendario: 'Egutegia',

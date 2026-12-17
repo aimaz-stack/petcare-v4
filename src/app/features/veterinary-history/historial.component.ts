@@ -6,6 +6,7 @@ import {
   FormularioCamposComponent,
 } from '../../shared/components/formulario-campos.component';
 import { EstadoPaginaComponent } from '../../shared/components/estado-pagina.component';
+import { FilaGrafico, GraficoComponent } from '../../shared/components/grafico.component';
 import { NavegacionMascotaComponent } from '../../shared/components/navegacion-mascota.component';
 import { PaginaApi } from '../../shared/components/pagina-api';
 import {
@@ -22,9 +23,48 @@ import { puedeCuidar } from '../../shared/models/permisos';
     FormsModule,
     FormularioCamposComponent,
     EstadoPaginaComponent,
+    GraficoComponent,
     NavegacionMascotaComponent,
     TraducirPipe,
   ],
+  styles: `
+    .tabla-pesos {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    .tabla-pesos tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .tabla-pesos td {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px 14px;
+      border: 1px solid var(--borde, #dce4dc);
+      border-radius: 10px;
+      background: var(--fondo-suave, #f6f8f6);
+    }
+    .peso-valor {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--verde, #285b4d);
+    }
+    .peso-fecha {
+      font-size: 12px;
+      color: var(--muted, #586b60);
+    }
+    .peso-acciones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+  `,
   template: `
     <app-navegacion-mascota
       [mascotaId]="app.mascotaSeleccionada()"
@@ -100,59 +140,109 @@ import { puedeCuidar } from '../../shared/models/permisos';
         />
       </section>
     }
-    <section class="panel bloque">
-      @for (r of filtrados(); track r.clase + ':' + r.id) {
-        <article class="registro-historial">
-          <div class="titulo-seccion">
-            <div>
-              <span class="insignia">{{ etiqueta(r.clase) | traducir }}</span>
-              <h2>{{ r.titulo }}</h2>
-              <small>{{ r.fecha || ('Sin fecha' | traducir) }} · {{ r.autor }}</small>
-            </div>
-            <div class="pestanas">
-              @if (r.puede_editar) {
-                <button class="boton pequeno" (click)="editar(r)">
-                  {{ 'Corregir' | traducir }}</button
-                ><button class="boton pequeno peligro" (click)="borrando.set(r)">
-                  {{ 'Eliminar' | traducir }}
-                </button>
-              }
-              @if (puedeSiguiente(r)) {
-                <button class="boton pequeno" (click)="siguiente(r)">
-                  {{ 'Registrar administración' | traducir }}
-                </button>
-              }
-            </div>
-          </div>
-          <dl class="ficha">
-            @for (c of detalles(r); track c.clave) {
-              <div>
-                <dt>{{ c.etiqueta | traducir }}</dt>
-                <dd class="texto-libre">
-                  @if (c.tipo === 'archivo') {
-                    <a [href]="r['archivo_url']" [download]="r['archivo_nombre']"
-                      >📎 {{ r['archivo_nombre'] }}</a
-                    >
-                  } @else {
-                    {{ valor(r, c.clave) }}
+    @if (pesos().length && (!filtro() || filtro() === 'pesos')) {
+      <section class="panel bloque">
+        <h2>{{ 'Histórico de pesos' | traducir }}</h2>
+        <table class="tabla-pesos">
+          <tbody>
+            <tr>
+              @for (r of pesos(); track r.id) {
+                <td>
+                  <strong class="peso-valor">{{ r.titulo }}</strong>
+                  <span class="peso-fecha">{{ r.fecha || ('Sin fecha' | traducir) }}</span>
+                  @if (r.puede_editar) {
+                    <div class="peso-acciones">
+                      <button class="boton pequeno" (click)="editar(r)">
+                        {{ 'Corregir' | traducir }}
+                      </button>
+                      <button class="boton pequeno peligro" (click)="borrando.set(r)">
+                        {{ 'Eliminar' | traducir }}
+                      </button>
+                    </div>
                   }
-                </dd>
+                </td>
+              }
+            </tr>
+          </tbody>
+        </table>
+        <div style="margin-top: 20px">
+          <app-grafico
+            titulo="Evolución del peso (kg)"
+            tipo="linea"
+            [filas]="graficoPesos()"
+            [series]="['Peso (kg)']"
+          />
+        </div>
+      </section>
+    }
+    @if (filtro() !== 'pesos' || !pesos().length) {
+      <section class="panel bloque">
+        @for (r of filtrados(); track r.clase + ':' + r.id) {
+          <article class="registro-historial">
+            <div class="titulo-seccion">
+              <div>
+                <span class="insignia">{{ etiqueta(r.clase) | traducir }}</span>
+                <h2>{{ r.titulo }}</h2>
+                <small>{{ r.fecha || ('Sin fecha' | traducir) }} · {{ r.autor }}</small>
               </div>
-            }
-          </dl>
-        </article>
-      } @empty {
-        <p class="vacio">{{ 'No hay registros para este filtro.' | traducir }}</p>
-      }
-    </section>
+              <div class="pestanas">
+                @if (r.puede_editar) {
+                  <button class="boton pequeno" (click)="editar(r)">
+                    {{ 'Corregir' | traducir }}</button
+                  ><button class="boton pequeno peligro" (click)="borrando.set(r)">
+                    {{ 'Eliminar' | traducir }}
+                  </button>
+                }
+                @if (puedeSiguiente(r)) {
+                  <button class="boton pequeno" (click)="siguiente(r)">
+                    {{ 'Registrar administración' | traducir }}
+                  </button>
+                }
+              </div>
+            </div>
+            <dl class="ficha">
+              @for (c of detalles(r); track c.clave) {
+                <div>
+                  <dt>{{ c.etiqueta | traducir }}</dt>
+                  <dd class="texto-libre">
+                    @if (c.tipo === 'archivo') {
+                      <a [href]="r['archivo_url']" [download]="r['archivo_nombre']"
+                        >📎 {{ r['archivo_nombre'] }}</a
+                      >
+                    } @else {
+                      {{ valor(r, c.clave) }}
+                    }
+                  </dd>
+                </div>
+              }
+            </dl>
+          </article>
+        } @empty {
+          <p class="vacio">{{ 'No hay registros para este filtro.' | traducir }}</p>
+        }
+      </section>
+    }
   `,
 })
 export class HistorialComponent extends PaginaApi implements OnInit {
   private readonly ruta = inject(ActivatedRoute);
   readonly registros = signal<RegistroSanitario[]>([]);
   readonly filtro = signal('');
+  readonly pesos = computed(() =>
+    this.registros()
+      .filter((r) => r.clase === 'pesos')
+      .sort((a, b) => (a.fecha ?? '').localeCompare(b.fecha ?? '') || a.id - b.id),
+  );
+  readonly graficoPesos = computed<FilaGrafico[]>(() =>
+    this.pesos().map((r) => ({
+      etiqueta: r.fecha || '',
+      valores: [Number(r['peso_kg'] ?? parseFloat(r.titulo)) || 0],
+    })),
+  );
   readonly filtrados = computed(() =>
-    this.registros().filter((r) => !this.filtro() || r.clase === this.filtro()),
+    this.registros().filter(
+      (r) => r.clase !== 'pesos' && (!this.filtro() || r.clase === this.filtro()),
+    ),
   );
   readonly editando = signal(false);
   readonly borrando = signal<RegistroSanitario | null>(null);
