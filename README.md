@@ -1,10 +1,10 @@
-# PetCare V3 · Demo de frontend
+# PetCare V4 · Demo de frontend
 
 Copia independiente del frontend Angular de PetCare. No incluye Laravel, PostgreSQL ni un proxy a la API.
 
 ## Arrancar
 
-Desde la raíz de `petcare-app-v3`, con Node.js compatible con Angular 21:
+Desde la raíz de `petcare-v4`, con Node.js compatible con Angular 21:
 
 ```powershell
 npm ci
@@ -22,10 +22,12 @@ Abre [http://127.0.0.1:4201](http://127.0.0.1:4201). La demo usa el puerto 4201 
 
 - **Cabecera:** tema claro/oscuro y cambio entre `ES` y `EU`. Ambos se recuerdan en el navegador.
 - **Inicio → Dashboard de mascotas:** resumen de los últimos 30 días y acceso a los gráficos con filtros por periodo, mascota y tipo de cuidado.
-- **Mis mascotas → Papelera:** el último propietario puede recuperar una ficha y sus cuidados durante 30 días. Si hay otros propietarios, la ficha se conserva y solo se retira el acceso de quien sale.
-- **Colaboradores:** con `prueba`, abre una ficha → **Compartir** para invitar a un propietario o ayudante. Prueba los permisos existentes de `cuidador` en Ámbar y Nori. El ayudante puede marcar una tarea con permiso; el propietario la confirma o reabre desde Calendario.
+- **Mis mascotas → Papelera:** el propietario puede recuperar una mascota y su historial durante 30 días. Un ayudante puede pulsar **Dejar de colaborar** en la ficha y recuperar su colaboración desde **Papelera** durante 30 días; el propietario también puede restaurar las colaboraciones que haya revocado. En la papelera se muestra la foto de cada mascota.
+- **Ficha y navegación común:** todas las páginas de una mascota (`Ficha`, `Historial veterinario`, `Tratamientos`, `Calendario`, `Compartir` y `Emergencia veterinaria`) comparten la cabecera superior con selector desplegable para cambiar de mascota, manteniendo la hoja de cuidados debajo de la ficha.
+- **Historial veterinario y pesos:** al crear una mascota o actualizar su peso en la ficha se registra automáticamente una entrada en su histórico de pesos, que se muestra en una tabla ordenada cronológicamente y en un gráfico de evolución.
+- **Colaboradores:** con `prueba`, abre una ficha → **Compartir** para invitar a un ayudante (o usa **Añadir mascota como ayudante** en **Mis mascotas**). Prueba los permisos existentes de `cuidador` en Ámbar y Nori. El ayudante puede marcar una tarea con permiso; el propietario la confirma o reabre desde Calendario.
 - **Calendario:** con `prueba`, filtra por Ámbar para ver una tarea pendiente de confirmación, visitas y el aviso de stock. Con `cuidador`, Nori tiene una tarea que puedes enviar a confirmación.
-- **Tratamientos:** Ámbar y Nori tienen catálogos, inventario, tomas administradas y omitidas. En Ámbar, una reposición recalcula el aviso. El agotamiento es una estimación a partir de la pauta, no una recomendación de medicación.
+- **Tratamientos:** aparecen primero los tratamientos de tipo `medicamento` y después los de `cuidado`. Cuando hay dosis atrasadas se muestra cuántas faltan y desde cuándo, con botón **Administrar** para registrar o descartar dosis antiguas (en cuidados solo se mantiene pendiente la última). El stock no permite saldo negativo y se ajusta directamente con **Cambiar stock**; el **Aviso de reposición** también se muestra en **Inicio** y en las tarjetas de **Mis mascotas**. El agotamiento es una estimación a partir de la pauta, no una recomendación de medicación.
 - **Urgencias:** desde la tarjeta de Ámbar, abre **Emergencia veterinaria** y prueba **Imprimir / Guardar PDF**. Los teléfonos, condiciones y productos del ejemplo son ficticios.
 - **Refugio:** entra con `refugio`. En **Animales** puedes editar las fichas y abrir la ficha de emergencia. En **Salidas** se conservan los animales que han salido y su historial, y se puede imprimir cada documento de salida o registrar un reingreso.
 - **Adopciones:** marca **Salida por adopción** al registrar el movimiento. La ficha y el historial permanecen en el refugio. Puedes encontrarlos con **Salidas → Solo adopciones** e imprimir o guardar el documento de entrega en PDF. No se crean fichas personales.
