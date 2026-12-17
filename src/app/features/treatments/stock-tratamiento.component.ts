@@ -44,6 +44,24 @@ import { FechaLocalizadaPipe } from '../../shared/pipes/fecha-localizada.pipe';
               {{ fecha | fechaLocalizada: 'mediumDate' }}
             </p>
           }
+          @if (
+            editable() &&
+            tratamiento().estado === 'en_curso' &&
+            !abierto() &&
+            !(abrir() && !ocultado())
+          ) {
+            <div class="bloque">
+              <button
+                type="button"
+                class="boton pequeno"
+                [class.primario]="resumen.alerta || resumen.unidades_disponibles <= 0"
+                (click)="abierto.set(true)"
+              >
+                {{ 'Cambiar stock' | traducir }}
+              </button>
+              <app-estado [aviso]="aviso()" />
+            </div>
+          }
           <details>
             <summary>{{ 'Historial de stock' | traducir }}</summary>
             <ul>
@@ -57,27 +75,32 @@ import { FechaLocalizadaPipe } from '../../shared/pipes/fecha-localizada.pipe';
           </details>
         } @else {
           <p>{{ 'Stock sin configurar' | traducir }}</p>
-        }
-        @if (editable() && tratamiento().estado === 'en_curso') {
-          @if (abierto() || (abrir() && !ocultado())) {
-            <div class="bloque">
-              <app-estado [error]="error()" [aviso]="aviso()" />
-              <app-formulario
-                [campos]="campos()"
-                [valores]="valores()"
-                [ocupado]="ocupado()"
-                (guardar)="guardar($event)"
-                (cancelar)="ocultar()"
-              />
-            </div>
-          } @else {
+          @if (
+            editable() &&
+            tratamiento().estado === 'en_curso' &&
+            !abierto() &&
+            !(abrir() && !ocultado())
+          ) {
             <button type="button" class="boton pequeno bloque" (click)="abierto.set(true)">
-              {{ (tratamiento().stock ? 'Reponer stock' : 'Configurar stock') | traducir }}
+              {{ 'Configurar stock' | traducir }}
             </button>
-            @if (tratamiento().stock) {
-              <app-estado [aviso]="aviso()" />
-            }
           }
+        }
+        @if (
+          editable() &&
+          tratamiento().estado === 'en_curso' &&
+          (abierto() || (abrir() && !ocultado()))
+        ) {
+          <div class="bloque">
+            <app-estado [error]="error()" [aviso]="aviso()" />
+            <app-formulario
+              [campos]="campos()"
+              [valores]="valores()"
+              [ocupado]="ocupado()"
+              (guardar)="guardar($event)"
+              (cancelar)="ocultar()"
+            />
+          </div>
         }
       </div>
     }
@@ -98,7 +121,9 @@ export class StockTratamientoComponent extends PaginaApi {
     const tratamiento = this.tratamiento(),
       dias = tratamiento.stock?.dias_antelacion_aviso;
     return {
-      unidades: tratamiento.stock ? 0 : (tratamiento.medicamento?.unidades_por_envase ?? 0),
+      unidades: tratamiento.stock
+        ? (tratamiento.resumen_stock?.unidades_disponibles ?? 0)
+        : (tratamiento.medicamento?.unidades_por_envase ?? 0),
       aviso: dias != null,
       dias_antelacion_aviso: dias ?? 5,
     };
@@ -106,7 +131,7 @@ export class StockTratamientoComponent extends PaginaApi {
   readonly campos = computed<Campo[]>(() => [
     {
       clave: 'unidades',
-      etiqueta: this.tratamiento().stock ? 'Unidades que se añaden' : 'Unidades disponibles ahora',
+      etiqueta: 'Unidades disponibles ahora',
       tipo: 'number',
       requerido: true,
       min: 0,

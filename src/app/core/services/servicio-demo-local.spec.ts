@@ -399,4 +399,52 @@ describe('Demostración local persistente', () => {
     await expect(demo.get('yo')).rejects.toMatchObject({ status: 401 });
     expect((await entrar(demo)).correo).toBe('prueba');
   });
+  it('impide registrar una dosis administrada si no hay stock suficiente', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-18T12:00:00Z'));
+    await entrar(demo);
+    const meds = await demo.get<{ id: number }[]>('medicamentos');
+    const t = await demo.enviar<Tratamiento>('POST', 'mascotas/1/tratamientos', {
+      nombre: 'Tratamiento con stock',
+      medicamento_id: meds[0].id,
+      cantidad: '1',
+      unidad: 'comprimido',
+      fecha_inicio: '2026-11-18',
+      tipo_frecuencia: 'diaria',
+      horarios: ['09:00'],
+    });
+    await demo.enviar('POST', `mascotas/1/tratamientos/${t.id}/stock`, {
+      unidades: 0,
+      aviso: false,
+    });
+    const [dosis] = await demo.get<Dosis[]>(
+      `mascotas/1/tratamientos/${t.id}/dosis?desde=2026-11-18&hasta=2026-11-18`,
+    );
+    await expect(
+      demo.enviar('POST', `mascotas/1/tratamientos/${t.id}/dosis`, {
+        estado: 'administrada',
+        fecha_hora_real: '2026-11-18T09:05:00Z',
+        cantidad_real: '1',
+        unidad_real: 'comprimido',
+        version_tratamiento_id: dosis.version_tratamiento_id,
+        fecha_hora_programada: dosis.fecha_hora_programada,
+      }),
+    ).rejects.toMatchObject({ status: 422 });
+    await demo.enviar('POST', `mascotas/1/tratamientos/${t.id}/stock`, {
+      unidades: 2,
+      aviso: false,
+    });
+    await demo.enviar('POST', `mascotas/1/tratamientos/${t.id}/dosis`, {
+      estado: 'administrada',
+      fecha_hora_real: '2026-11-18T09:05:00Z',
+      cantidad_real: '1',
+      unidad_real: 'comprimido',
+      version_tratamiento_id: dosis.version_tratamiento_id,
+      fecha_hora_programada: dosis.fecha_hora_programada,
+    });
+    const actualizado = (await demo.get<Tratamiento[]>('mascotas/1/tratamientos')).find(
+      (x) => x.id === t.id,
+    )!;
+    expect(actualizado.resumen_stock?.unidades_disponibles).toBe(1);
+  });
 });

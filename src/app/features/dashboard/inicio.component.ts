@@ -56,6 +56,16 @@ import { EstadisticasComponent } from './estadisticas.component';
         <div>
           <p>{{ 'Tratamientos activos' | traducir }}</p>
           <strong>{{ tratamientos() }}</strong>
+          @if (avisosReposicion()) {
+            <a
+              class="aviso-error"
+              routerLink="/tratamientos"
+              [queryParams]="{ mascota: primerAvisoMascota() }"
+              style="display: inline-block; margin-top: 6px; font-size: 12px"
+            >
+              {{ 'Aviso de reposición' | traducir }} ({{ avisosReposicion() }})
+            </a>
+          }
         </div>
       </article>
     </section>
@@ -113,6 +123,8 @@ export class InicioComponent extends PaginaApi implements OnInit {
   readonly hoy = new Date();
   readonly eventos = signal<Evento[]>([]);
   readonly tratamientos = signal(0);
+  readonly avisosReposicion = signal(0);
+  readonly primerAvisoMascota = signal(0);
   ngOnInit() {
     if (this.app.conectado())
       void this.ejecutar(async () => {
@@ -134,7 +146,15 @@ export class InicioComponent extends PaginaApi implements OnInit {
               (e.fecha >= hoy && ['pendiente', 'programada', 'atrasada'].includes(e.estado)),
           ),
         );
-        this.tratamientos.set(tratamientos.flat().filter((t) => t.estado === 'en_curso').length);
+        const activos = tratamientos.flat().filter((t) => t.estado === 'en_curso');
+        this.tratamientos.set(activos.length);
+        const conAlerta = activos.filter(
+          (t) =>
+            t.resumen_stock &&
+            (t.resumen_stock.alerta || t.resumen_stock.unidades_disponibles <= 0),
+        );
+        this.avisosReposicion.set(conAlerta.length);
+        this.primerAvisoMascota.set(conAlerta[0]?.mascota_id ?? 0);
       });
   }
 }

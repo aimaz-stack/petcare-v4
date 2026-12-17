@@ -51,6 +51,11 @@ import { EstadoPaginaComponent } from '../../shared/components/estado-pagina.com
               <span class="sobrelinea">{{ m.otra_especie || m.especie.nombre | traducir }}</span>
               <h2>{{ m.nombre }} <span>↗</span></h2>
               <p>{{ m.raza || ('Sin especificar' | traducir) }}</p>
+              @if (m.alerta_stock) {
+                <p class="aviso-error" style="margin: 8px 0 0; font-size: 12px">
+                  {{ 'Aviso de reposición' | traducir }}
+                </p>
+              }
             </div></a
           >
         </article>

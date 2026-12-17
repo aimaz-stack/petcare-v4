@@ -252,6 +252,11 @@ export class ServicioDemoLocal {
         1 +
         d.colaboradores.filter((c) => c.mascota_id === m.id && c.permiso === 'propietario').length,
       restaurable: !!m.eliminado_en,
+      alerta_stock: d.tratamientos.some((t) => {
+        if (t.mascota_id !== m.id || t.estado !== 'en_curso') return false;
+        const s = this.resumenStock(t, m);
+        return Boolean(s && (s.alerta || s.unidades_disponibles <= 0));
+      }),
     };
   }
   private presentarUsuario(u: Usuario): Usuario {
@@ -1590,12 +1595,16 @@ export class ServicioDemoLocal {
           .map((r) => r.id),
       };
       t.stock.dias_antelacion_aviso = aviso;
-      if (!anterior || unidades > 0)
+      const saldoActual = anterior
+        ? cantidadStock(t.stock.movimientos.reduce((s, a) => s + a.cantidad, 0))
+        : 0;
+      const delta = cantidadStock(unidades - saldoActual);
+      if (!anterior || delta !== 0)
         t.stock.movimientos.push({
           id: d.siguienteId++,
-          cantidad: unidades,
+          cantidad: anterior ? delta : unidades,
           fecha: ahora(),
-          motivo: anterior ? 'Reposición' : 'Stock inicial',
+          motivo: !anterior ? 'Stock inicial' : delta > 0 ? 'Reposición' : 'Ajuste de stock',
           autor: u.nombre,
         });
       this.auditar(d, u, m.id, 'stock', t.id, 'actualizar', anterior, t.stock);
@@ -1673,6 +1682,12 @@ export class ServicioDemoLocal {
         const ajuste = anteriorAlInventario
           ? 0
           : cantidadStock((real ? -this.cantidad(cantidadReal, false) : 0) - ajustesPrevios);
+        if (ajuste < 0) {
+          const saldoActual = cantidadStock(movimientos.reduce((s, a) => s + a.cantidad, 0));
+          if (saldoActual + ajuste < 0) {
+            fallo('No hay stock suficiente para registrar esta dosis. Recarga el stock primero.');
+          }
+        }
         if (ajuste)
           movimientos.push({
             id: d.siguienteId++,
@@ -1849,10 +1864,33 @@ export class ServicioDemoLocal {
       (ultima, r) => (!ultima || r.fecha_hora_real! > ultima ? r.fecha_hora_real : ultima),
       null,
     );
+    let dosis_atrasadas_cantidad = 0;
+    let dosis_atrasadas_desde: string | null = null;
+    if (t.estado === 'en_curso' && t.versiones.length) {
+      const hoy = fechaLocalDe(new Date());
+      const limite = sumarDias(hoy, -365);
+      const minInicio = t.versiones.reduce(
+        (min, v) => (v.fecha_inicio < min ? v.fecha_inicio : min),
+        t.versiones[0].fecha_inicio,
+      );
+      const desde = minInicio < limite ? limite : minInicio > hoy ? hoy : minInicio;
+      const atrasadas = this.dosis(d, t, new URLSearchParams({ desde, hasta: hoy }))
+        .filter((x) => x.estado === 'atrasada')
+        .sort((a, b) => a.fecha_hora_programada.localeCompare(b.fecha_hora_programada));
+      if (t.tipo === 'cuidado') {
+        dosis_atrasadas_cantidad = atrasadas.length ? 1 : 0;
+        dosis_atrasadas_desde = atrasadas.at(-1)?.fecha_hora_programada ?? null;
+      } else {
+        dosis_atrasadas_cantidad = atrasadas.length;
+        dosis_atrasadas_desde = atrasadas[0]?.fecha_hora_programada ?? null;
+      }
+    }
     return {
       ...t,
       medicamento: catalogosDemo(d).medicamentos.find((x) => x.id === t.medicamento_id) ?? null,
       ultima_toma_en,
+      dosis_atrasadas_cantidad,
+      dosis_atrasadas_desde,
       resumen_stock: this.resumenStock(t, m),
     };
   }

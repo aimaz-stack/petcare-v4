@@ -38,6 +38,7 @@ export interface MascotaApi {
   observaciones: string | null;
   eliminado_en: string | null;
   restaurable?: boolean;
+  alerta_stock?: boolean;
   permisos?: PermisoMascota[];
   raza_id?: number | null;
   condiciones_cronicas?: string | null;
@@ -96,6 +97,8 @@ export interface Tratamiento {
   stock?: StockTratamiento;
   resumen_stock?: ResumenStock;
   ultima_toma_en?: string | null;
+  dosis_atrasadas_cantidad?: number;
+  dosis_atrasadas_desde?: string | null;
 }
 export interface Resolucion {
   id: number;
