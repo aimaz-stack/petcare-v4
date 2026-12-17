@@ -7,8 +7,23 @@ import { ServicioApi } from '../../core/services/servicio-api';
 import { RegistroSanitario } from '../../shared/models/api';
 import { apiPrueba, mascotaPrueba } from '../../testing/datos-prueba';
 
-function registro(id: number, clase: string, titulo: string, datos: Partial<RegistroSanitario> = {}): RegistroSanitario {
-  return { id, mascota_id: 2, clase, titulo, fecha: null, creado_por_id: 1, autor: 'Julen', puede_editar: false, ...datos };
+function registro(
+  id: number,
+  clase: string,
+  titulo: string,
+  datos: Partial<RegistroSanitario> = {},
+): RegistroSanitario {
+  return {
+    id,
+    mascota_id: 2,
+    clase,
+    titulo,
+    fecha: null,
+    creado_por_id: 1,
+    autor: 'Julen',
+    puede_editar: false,
+    ...datos,
+  };
 }
 
 describe('Emergencia veterinaria', () => {
@@ -18,26 +33,48 @@ describe('Emergencia veterinaria', () => {
     localStorage.removeItem('petcare.idioma');
     api = apiPrueba([
       mascotaPrueba(),
-      mascotaPrueba({ id: 2, nombre: 'Nube', permiso: 'ayudante', peso_actual_kg: '4.20', microchip: '123456789012345' }),
+      mascotaPrueba({
+        id: 2,
+        nombre: 'Nube',
+        permiso: 'ayudante',
+        peso_actual_kg: '4.20',
+        microchip: '123456789012345',
+      }),
     ]);
     const get = api.get.getMockImplementation()!;
-    api.get.mockImplementation(async ruta => {
-      if (ruta === 'mascotas/2/historial') return [
-        registro(1, 'alergias', 'Polen', { gravedad: 'leve' }),
-        registro(2, 'alergias', 'Antibiótico A', { gravedad: 'grave', sintomas: 'Hinchazón' }),
-        registro(3, 'consultas', 'Revisión anterior', { fecha: '2025-01-01' }),
-        registro(4, 'consultas', 'Revisión renal', { fecha: '2026-03-15', diagnostico: 'Diagnóstico registrado' }),
-        registro(4, 'vacunas', 'Vacuna trivalente', { fecha: '2026-02-01' }),
-      ];
-      if (ruta === 'mascotas/2/tratamientos') return [
-        { id: 1, nombre: 'Tratamiento renal', estado: 'en_curso', version_actual: {
-          fecha_inicio: '2026-03-15', fecha_fin: null, cantidad: '1', unidad: 'ml', indicaciones: 'Pauta registrada por la clínica.',
-        } },
-        { id: 2, nombre: 'Tratamiento anterior', estado: 'finalizado' },
-      ];
+    api.get.mockImplementation(async (ruta) => {
+      if (ruta === 'mascotas/2/historial')
+        return [
+          registro(1, 'alergias', 'Polen', { gravedad: 'leve' }),
+          registro(2, 'alergias', 'Antibiótico A', { gravedad: 'grave', sintomas: 'Hinchazón' }),
+          registro(3, 'consultas', 'Revisión anterior', { fecha: '2025-01-01' }),
+          registro(4, 'consultas', 'Revisión renal', {
+            fecha: '2026-03-15',
+            diagnostico: 'Diagnóstico registrado',
+          }),
+          registro(4, 'vacunas', 'Vacuna trivalente', { fecha: '2026-02-01' }),
+        ];
+      if (ruta === 'mascotas/2/tratamientos')
+        return [
+          {
+            id: 1,
+            nombre: 'Tratamiento renal',
+            estado: 'en_curso',
+            version_actual: {
+              fecha_inicio: '2026-03-15',
+              fecha_fin: null,
+              cantidad: '1',
+              unidad: 'ml',
+              indicaciones: 'Pauta registrada por la clínica.',
+            },
+          },
+          { id: 2, nombre: 'Tratamiento anterior', estado: 'finalizado' },
+        ];
       return get(ruta);
     });
-    TestBed.configureTestingModule({ providers: [provideRouter(routes), { provide: ServicioApi, useValue: api }] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), { provide: ServicioApi, useValue: api }],
+    });
   });
   afterEach(() => {
     localStorage.removeItem('petcare.idioma');
@@ -54,17 +91,28 @@ describe('Emergencia veterinaria', () => {
   it('ofrece acceso fuera del menú móvil y desde la ficha de una mascota compartida', async () => {
     const n = await abrir('/mascotas/2');
     const raiz = n.routeNativeElement!;
-    expect(raiz.querySelector('.barra > a.acceso-emergencia')?.getAttribute('href')).toBe('/emergencia');
-    expect(raiz.querySelector('main a.acceso-emergencia')?.getAttribute('href')).toBe('/mascotas/2/emergencia');
+    expect(raiz.querySelector('.barra > a.acceso-emergencia')?.getAttribute('href')).toBe(
+      '/emergencia',
+    );
+    expect(raiz.querySelector('main a.acceso-emergencia')?.getAttribute('href')).toBe(
+      '/mascotas/2/emergencia',
+    );
 
     await n.navigateByUrl('/mascotas/2/emergencia');
     await n.fixture.whenStable();
     n.detectChanges();
     expect(raiz.querySelector('#identificacion-emergencia')?.textContent).toBe('Nube');
-    expect(raiz.querySelector('app-selector-mascota select')).toBeNull();
+    expect(raiz.querySelector('app-navegacion-mascota .selector-titulo-mascota')).toBeNull();
     expect(raiz.querySelector('.impresion-clinica')?.textContent).toContain('Nube');
     const contenido = raiz.querySelector('main')!.textContent!;
-    for (const texto of ['4.20 kg', '123456789012345', 'Hinchazón', 'Tratamiento renal', 'Revisión renal', 'Vacuna trivalente']) {
+    for (const texto of [
+      '4.20 kg',
+      '123456789012345',
+      'Hinchazón',
+      'Tratamiento renal',
+      'Revisión renal',
+      'Vacuna trivalente',
+    ]) {
       expect(contenido).toContain(texto);
     }
     expect(contenido.indexOf('Antibiótico A')).toBeLessThan(contenido.indexOf('Polen'));
@@ -76,9 +124,13 @@ describe('Emergencia veterinaria', () => {
   it('cambia de mascota sin conservar los datos de la anterior', async () => {
     const n = await abrir('/emergencia?mascota=2');
     const raiz = n.routeNativeElement!;
-    const selector = raiz.querySelector<HTMLSelectElement>('app-selector-mascota select')!;
-    selector.value = '1';
-    selector.dispatchEvent(new Event('change'));
+    raiz
+      .querySelector<HTMLButtonElement>('app-navegacion-mascota .selector-titulo-mascota')!
+      .click();
+    n.detectChanges();
+    Array.from(raiz.querySelectorAll<HTMLButtonElement>('app-navegacion-mascota .opcion-mascota'))
+      .find((b) => b.textContent?.trim() === 'Luna')!
+      .click();
     await n.fixture.whenStable();
     n.detectChanges();
     const contenido = raiz.querySelector('main')!.textContent!;
@@ -98,7 +150,7 @@ describe('Emergencia veterinaria', () => {
   it('mantiene los datos disponibles si falla una sección y permite reintentar', async () => {
     const get = api.get.getMockImplementation()!;
     let fallo = true;
-    api.get.mockImplementation(async ruta => {
+    api.get.mockImplementation(async (ruta) => {
       if (fallo && ruta === 'mascotas/2/historial') throw new HttpErrorResponse({ status: 503 });
       return get(ruta);
     });
@@ -108,7 +160,9 @@ describe('Emergencia veterinaria', () => {
     expect(main.textContent).not.toContain('No hay alergias registradas');
     expect(main.textContent).toContain('Tratamiento renal');
     fallo = false;
-    [...main.querySelectorAll('button')].find(b=>b.textContent?.includes('Reintentar carga'))!.click();
+    [...main.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Reintentar carga'))!
+      .click();
     await n.fixture.whenStable();
     n.detectChanges();
     expect(main.textContent).toContain('Antibiótico A');
@@ -117,13 +171,19 @@ describe('Emergencia veterinaria', () => {
 
   it('no consulta una mascota no autorizada ni la sustituye por otra', async () => {
     const n = await abrir('/emergencia?mascota=999');
-    expect(n.routeNativeElement!.querySelector('main')?.textContent).toContain('No puedes consultar la ficha solicitada');
-    expect(api.get.mock.calls.some(([ruta]) => ruta.endsWith('/historial') || ruta.endsWith('/tratamientos'))).toBe(false);
+    expect(n.routeNativeElement!.querySelector('main')?.textContent).toContain(
+      'No puedes consultar la ficha solicitada',
+    );
+    expect(
+      api.get.mock.calls.some(
+        ([ruta]) => ruta.endsWith('/historial') || ruta.endsWith('/tratamientos'),
+      ),
+    ).toBe(false);
   });
 
   it('requiere sesión antes de acceder al resumen', async () => {
     const get = api.get.getMockImplementation()!;
-    api.get.mockImplementation(async ruta => {
+    api.get.mockImplementation(async (ruta) => {
       if (ruta === 'yo') throw new HttpErrorResponse({ status: 401 });
       return get(ruta);
     });

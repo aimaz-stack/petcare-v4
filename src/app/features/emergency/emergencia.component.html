@@ -1,5 +1,14 @@
 <div class="emergencia-clinica" [class.emergencia-presentacion]="presentacion()">
 <div class="pantalla-clinica">
+@if (!refugio && app.mascotas().length) {
+  <app-navegacion-mascota
+    [mascotaId]="mascota()?.id ?? app.mascotaSeleccionada()"
+    activa="emergencia"
+    [ocupado]="ocupado()"
+    [mostrarSelector]="!presentacion()"
+    (cambio)="seleccionar($event)"
+  />
+}
 <div class="titulo-pagina">
   <div>
     <h1>{{ 'Emergencia veterinaria' | traducir }}</h1>
@@ -19,9 +28,6 @@
     {{ 'No retrases la atención por consultar esta ficha.' | traducir }}</p>
 </div>
 
-@if (!presentacion() && app.mascotas().length) {
-  <app-selector-mascota [soloSeleccion]="true" [ocupado]="ocupado()" (cambio)="seleccionar($event)" />
-}
 <app-estado [error]="error()" [ocupado]="ocupado()" />
 
 @if (mascota(); as mascota) {
