@@ -5,6 +5,8 @@
     {
       "type": "npm",
       "script": "start",
+      "path": "frontend/",
+      "label": "npm: start - frontend",
       "isBackground": true,
       "problemMatcher": {
         "owner": "typescript",
@@ -23,20 +25,11 @@
     {
       "type": "npm",
       "script": "test",
-      "isBackground": true,
-      "problemMatcher": {
-        "owner": "typescript",
-        "pattern": "$tsc",
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": {
-            "regexp": "Changes detected"
-          },
-          "endsPattern": {
-            "regexp": "bundle generation (complete|failed)"
-          }
-        }
-      }
+      "path": "frontend/",
+      "label": "npm: test - frontend",
+      "args": ["--", "--watch=false"],
+      "group": "test",
+      "problemMatcher": []
     }
   ]
 }

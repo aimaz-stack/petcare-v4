@@ -1,0 +1,67 @@
+name: petcare-ejemplos
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: petcare_ejemplos
+      POSTGRES_USER: petcare_ejemplos
+      POSTGRES_PASSWORD: petcare_ejemplos_local
+    volumes:
+      - datos_ejemplos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "petcare_ejemplos", "-d", "petcare_ejemplos"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ejemplos
+    environment:
+      APP_NAME: PetCare
+      APP_ENV: ejemplos
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:8082
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: petcare_ejemplos
+      DB_USERNAME: petcare_ejemplos
+      DB_PASSWORD: petcare_ejemplos_local
+      SESSION_COOKIE: petcare-ejemplos-session
+      SESSION_DRIVER: database
+      SESSION_SECURE_COOKIE: "false"
+      CACHE_STORE: database
+      LOG_CHANNEL: stderr
+    volumes:
+      - archivos_ejemplos:/app/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((json_decode(@file_get_contents('http://127.0.0.1:8000/api/estado') ?: '{}', true)['base_de_datos_habilitada'] ?? false) ? 0 : 1);"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.ejemplos
+    ports:
+      - "127.0.0.1:8082:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/estado"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  datos_ejemplos:
+  archivos_ejemplos:
