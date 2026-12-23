@@ -64,3 +64,4 @@ Si ya tenías una base PetCare funcionando, aplica las migraciones con `php arti
 - **Backend:** `php artisan test` desde `backend/`. El [README del backend](backend/README.md) explica cómo ejecutar las pruebas contra una base PostgreSQL desechable.
 - **Despliegue:** sirve `frontend/dist/petcare/browser` con redirección de las rutas Angular a `index.html`, y reenvía `/api` y `/sanctum` a Laravel en el mismo origen HTTPS. El proxy de `npm start` es solo para desarrollo.
 - **Modelo de datos:** el [mapa de entidades](frontend/mapa_modulo/index.html) se puede abrir como archivo local; no forma parte de la aplicación publicada.
+- **Guía para agentes y colaboradores:** empieza por [`AGENTS.md`](AGENTS.md) para localizar código, reglas de edición y pruebas.
