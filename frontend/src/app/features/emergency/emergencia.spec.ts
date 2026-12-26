@@ -91,7 +91,7 @@ describe('Emergencia veterinaria', () => {
   it('ofrece acceso fuera del menú móvil y desde la ficha de una mascota compartida', async () => {
     const n = await abrir('/mascotas/2');
     const raiz = n.routeNativeElement!;
-    expect(raiz.querySelector('.barra > a.acceso-emergencia')?.getAttribute('href')).toBe(
+    expect(raiz.querySelector('.cabecera a.acceso-emergencia')?.getAttribute('href')).toBe(
       '/emergencia',
     );
     expect(raiz.querySelector('main a.acceso-emergencia')?.getAttribute('href')).toBe(

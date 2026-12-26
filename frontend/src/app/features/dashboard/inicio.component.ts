@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, computed, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PaginaApi } from '../../shared/components/pagina-api';
 import { EstadoPaginaComponent } from '../../shared/components/estado-pagina.component';
@@ -17,9 +17,7 @@ import { EstadisticasComponent } from './estadisticas.component';
   template: `
     <div class="titulo-pagina">
       <div>
-        <p class="sobrelinea">{{ 'TU DÍA, DE UN VISTAZO' | traducir }}</p>
-        <h1>{{ 'Un poco de cuidado,' | traducir }}<br />{{ 'mucho bienestar.' | traducir }}</h1>
-        <p>{{ 'Todo preparado para cuidar de quienes más quieres.' | traducir }}</p>
+        <h1>{{ 'Inicio' | traducir }}</h1>
       </div>
       <a class="boton primario" routerLink="/mascotas">{{ 'Mis mascotas' | traducir }}</a>
     </div>
@@ -36,32 +34,75 @@ import { EstadisticasComponent } from './estadisticas.component';
         ><span class="corazon">♡</span>
       </div>
     </section>
+    @if (accionesHoy().length) {
+      <section class="panel bloque">
+        <div class="titulo-seccion">
+          <h2>{{ 'Hoy' | traducir }}</h2>
+          <a routerLink="/calendario">{{ 'Ver todos ↗' | traducir }}</a>
+        </div>
+        @for (e of accionesHoy().slice(0, 6); track e.clave) {
+          <article
+            class="actividad"
+            [class.tarjeta-sem-emergencia]="e.estado === 'atrasada'"
+            [class.tarjeta-sem-tratamientos]="e.estado !== 'atrasada' && e.tipo === 'dosis'"
+            [class.tarjeta-sem-agenda]="e.estado !== 'atrasada' && e.tipo !== 'dosis'"
+          >
+            <div class="actividad-texto">
+              <strong>{{ e.titulo }} · {{ e.mascota_nombre }}</strong>
+              <small>{{ e.fecha }} · {{ e.estado | traducir }}</small>
+            </div>
+            <a
+              class="boton pequeno primario"
+              [routerLink]="e.tipo === 'dosis' ? '/tratamientos' : '/calendario'"
+              [queryParams]="e.tipo === 'dosis' ? { mascota: e.mascota_id } : null"
+            >
+              {{ (e.tipo === 'dosis' ? 'Registrar' : 'Completar') | traducir }}
+            </a>
+          </article>
+        }
+      </section>
+    }
+    @if (app.mascotas().length) {
+      <section class="tira-mascotas" [attr.aria-label]="'Mis mascotas' | traducir">
+        @for (m of app.mascotas(); track m.id) {
+          <a class="chip-mascota" [routerLink]="['/mascotas', m.id]">
+            <span class="avatar-mascota">
+              @if (m.foto_url) {
+                <img [src]="m.foto_url" [alt]="m.nombre" />
+              } @else {
+                🐾
+              }
+            </span>
+            <span>{{ m.nombre }}</span>
+          </a>
+        }
+      </section>
+    }
     <section class="metricas">
-      <article>
+      <article class="kpi-marca">
         <span class="metrica-icono verde">♧</span>
         <div>
           <p>{{ 'Mis mascotas' | traducir }}</p>
           <strong>{{ app.mascotas().length }}</strong>
         </div>
       </article>
-      <article>
+      <article class="kpi-agenda">
         <span class="metrica-icono melocoton">◷</span>
         <div>
           <p>{{ 'Cuidados pendientes' | traducir }}</p>
-          <strong>{{ eventos().length }}</strong>
+          <strong>{{ eventosVisibles().length }}</strong>
         </div>
       </article>
-      <article>
+      <article class="kpi-tratamientos">
         <span class="metrica-icono lila">⊕</span>
-        <div>
+        <div class="metrica-contenido">
           <p>{{ 'Tratamientos activos' | traducir }}</p>
           <strong>{{ tratamientos() }}</strong>
           @if (avisosReposicion()) {
             <a
-              class="aviso-error"
+              class="aviso-error aviso-metrica"
               routerLink="/tratamientos"
               [queryParams]="{ mascota: primerAvisoMascota() }"
-              style="display: inline-block; margin-top: 6px; font-size: 12px"
             >
               {{ 'Aviso de reposición' | traducir }} ({{ avisosReposicion() }})
             </a>
@@ -73,9 +114,20 @@ import { EstadisticasComponent } from './estadisticas.component';
       <section class="panel">
         <div class="titulo-seccion">
           <h2>{{ 'Próximos cuidados' | traducir }}</h2>
-          <a routerLink="/calendario">{{ 'Ver todos ↗' | traducir }}</a>
+          <div class="pestanas">
+            <button
+              type="button"
+              class="boton pequeno"
+              [class.primario]="verFuturos()"
+              [attr.aria-pressed]="verFuturos()"
+              (click)="verFuturos.set(!verFuturos())"
+            >
+              {{ 'Ver futuros' | traducir }}
+            </button>
+            <a routerLink="/calendario">{{ 'Ver todos ↗' | traducir }}</a>
+          </div>
         </div>
-        @for (e of eventos().slice(0, 8); track e.clave) {
+        @for (e of eventosVisibles().slice(0, 8); track e.clave) {
           <a class="actividad" routerLink="/calendario"
             ><div class="actividad-texto">
               <strong>{{ e.titulo }}</strong
@@ -121,7 +173,19 @@ import { EstadisticasComponent } from './estadisticas.component';
 })
 export class InicioComponent extends PaginaApi implements OnInit {
   readonly hoy = new Date();
+  readonly hoyIso = fechaLocal();
   readonly eventos = signal<Evento[]>([]);
+  readonly verFuturos = signal(false);
+  readonly eventosVisibles = computed(() =>
+    this.verFuturos() ? this.eventos() : this.eventos().filter((e) => e.fecha <= this.hoyIso),
+  );
+  readonly accionesHoy = computed(() =>
+    this.eventos().filter(
+      (e) =>
+        e.fecha <= this.hoyIso &&
+        ['atrasada', 'pendiente', 'programada', 'pendiente_confirmacion'].includes(e.estado),
+    ),
+  );
   readonly tratamientos = signal(0);
   readonly avisosReposicion = signal(0);
   readonly primerAvisoMascota = signal(0);
@@ -130,7 +194,7 @@ export class InicioComponent extends PaginaApi implements OnInit {
       void this.ejecutar(async () => {
         const [agenda, tratamientos] = await Promise.all([
           this.api.get<{ eventos: Evento[] }>(
-            `calendario?desde=${fechaLocal()}&hasta=${fechaLocal(new Date(Date.now() + 7 * 86400000))}&incluir_atrasados=1&zona_horaria=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')}`,
+            `calendario?desde=${fechaLocal()}&hasta=${fechaLocal(new Date(Date.now() + 7 * 86400000))}&incluir_atrasados=1`,
           ),
           Promise.all(
             this.app
@@ -143,7 +207,8 @@ export class InicioComponent extends PaginaApi implements OnInit {
           agenda.eventos.filter(
             (e) =>
               e.estado === 'pendiente_confirmacion' ||
-              (e.fecha >= hoy && ['pendiente', 'programada', 'atrasada'].includes(e.estado)),
+              e.estado === 'atrasada' ||
+              (e.fecha >= hoy && ['pendiente', 'programada'].includes(e.estado)),
           ),
         );
         const activos = tratamientos.flat().filter((t) => t.estado === 'en_curso');

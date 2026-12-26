@@ -126,7 +126,7 @@
               }
             </div>
             @for (t of tratamientos(); track t.id) {
-              <article class="actividad">
+              <article class="actividad tarjeta-sem-tratamientos">
                 <div class="actividad-texto"><strong>{{ t.nombre }}</strong><small>{{ t.estado | traducir }} · {{ t.version_actual.fecha_inicio | fechaLocalizada:'mediumDate' }}</small><p class="texto-libre">{{ t.version_actual.indicaciones }}</p>
                   @if (t.version_actual.cantidad) { <p>{{ t.version_actual.cantidad }} {{ t.version_actual.unidad }}</p> }
                 </div>
@@ -149,8 +149,12 @@
                 <button class="boton" [disabled]="ocupado()">{{ 'Consultar' | traducir }}</button>
               </form>
               @for (d of dosis(); track d.dosis_clave) {
-                <article class="actividad"><div class="actividad-texto"><strong>{{ d.nombre }} · {{ d.fecha_hora_programada | fechaLocalizada:'medium' }}</strong>
-                  <small>{{ d.estado | traducir }} · {{ d.cantidad }} {{ d.unidad }}</small>
+                <article
+                  class="actividad"
+                  [class.tarjeta-sem-emergencia]="d.estado === 'atrasada'"
+                  [class.tarjeta-sem-tratamientos]="d.estado !== 'atrasada'"
+                ><div class="actividad-texto"><strong>{{ d.nombre }} · {{ d.fecha_hora_programada | fechaLocalizada:'medium' }}</strong>
+                  <small><span class="insignia" [class.sem-emergencia]="d.estado === 'atrasada'" [class.sem-tratamientos]="d.estado !== 'atrasada'">{{ d.estado | traducir }}</span> · {{ d.cantidad }} {{ d.unidad }}</small>
                   @if (d.resolucion?.fecha_hora_real; as fecha) { <small>{{ fecha | fechaLocalizada:'medium' }}</small> }
                 </div>
                 @if (presente(a) && puede('dosis') && !d.cancelado && !d.resolucion) {

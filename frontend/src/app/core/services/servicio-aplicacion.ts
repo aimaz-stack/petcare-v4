@@ -18,6 +18,34 @@ export class ServicioAplicacion {
   readonly estado = signal<'cargando' | 'disponible' | 'pendiente' | 'sin_conexion'>('cargando');
   readonly conectado = computed(() => this.estado() === 'disponible' && this.usuario() !== null);
   readonly mascotaSeleccionada = signal(0);
+  readonly filtroHistorial = signal('');
+  readonly tratamientoActivo = signal<{
+    id: number;
+    nombre: string;
+    puedeEditar: boolean;
+    puedeRegistrar: boolean;
+    tieneAtrasadas: boolean;
+    enCurso: boolean;
+  } | null>(null);
+  readonly accionTratamiento = signal<{
+    accion: 'atras' | 'pauta' | 'cerrar' | 'administrar' | 'dosis';
+    seq: number;
+  } | null>(null);
+  readonly emergenciaActiva = signal<{
+    mascotaId: number;
+    refugio: boolean;
+    presentacion: boolean;
+  } | null>(null);
+  readonly accionEmergencia = signal<{
+    accion: 'atras' | 'ficha' | 'presentacion' | 'imprimir';
+    seq: number;
+  } | null>(null);
+  readonly historialEditando = signal(false);
+  readonly accionHistorial = signal<{
+    accion: 'filtro' | 'atras';
+    filtro?: string;
+    seq: number;
+  } | null>(null);
   readonly mascota = computed(
     () => this.mascotas().find((m) => m.id === this.mascotaSeleccionada()) ?? null,
   );

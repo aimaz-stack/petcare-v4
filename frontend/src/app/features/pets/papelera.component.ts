@@ -1,14 +1,16 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Location } from '@angular/common';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { PaginaApi } from '../../shared/components/pagina-api';
 import { EstadoPaginaComponent } from '../../shared/components/estado-pagina.component';
 import { ColaboracionPapelera, MascotaApi } from '../../shared/models/api';
 import { TraducirPipe } from '../../shared/pipes/traducir.pipe';
 import { FechaLocalizadaPipe } from '../../shared/pipes/fecha-localizada.pipe';
 @Component({
-  imports: [RouterLink, EstadoPaginaComponent, TraducirPipe, FechaLocalizadaPipe],
+  imports: [EstadoPaginaComponent, TraducirPipe, FechaLocalizadaPipe],
   template: `
-    <a class="volver" routerLink="/mascotas">{{ '← Mis mascotas' | traducir }}</a>
+    <button type="button" class="boton pequeno" style="margin-bottom: 12px" (click)="volver()">
+      ← {{ 'Atrás' | traducir }}
+    </button>
     <h1>{{ 'Papelera' | traducir }}</h1>
     <p>{{ 'Puedes restaurar la mascota durante 30 días.' | traducir }}</p>
     <app-estado [error]="error()" [aviso]="aviso()" [ocupado]="ocupado()" />
@@ -70,8 +72,13 @@ import { FechaLocalizadaPipe } from '../../shared/pipes/fecha-localizada.pipe';
   `,
 })
 export class PapeleraComponent extends PaginaApi implements OnInit {
+  private readonly location = inject(Location);
   readonly mascotas = signal<MascotaApi[]>([]);
   readonly colaboraciones = signal<ColaboracionPapelera[]>([]);
+  volver() {
+    if (window.history.length > 1) this.location.back();
+    else void this.router.navigate(['/mascotas']);
+  }
   ngOnInit() {
     if (this.app.conectado()) void this.ejecutar(() => this.cargar());
   }

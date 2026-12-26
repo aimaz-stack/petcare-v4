@@ -171,6 +171,10 @@ class Tratamientos
         }
         $ultima = DB::table('resoluciones_dosis')->whereIn('version_tratamiento_id', array_column($versiones, 'id'))
             ->where('estado', 'administrada')->max('fecha_hora_real');
+        $leidas = DB::table('resoluciones_dosis')
+            ->whereIn('version_tratamiento_id', array_column($versiones, 'id'))
+            ->where('estado', 'leida')
+            ->count();
         $atrasadas = [];
         if ($detallado && $t->estado === 'en_curso') {
             $hoy = CarbonImmutable::now($actual['zona_horaria'])->startOfDay();
@@ -195,6 +199,7 @@ class Tratamientos
             ...($stock === null ? [] : ['stock' => $stock, 'resumen_stock' => self::resumenStock($t, $actual)]),
             'ultima_toma_en' => self::iso($ultima),
             'dosis_atrasadas_cantidad' => count($atrasadas),
+            'dosis_atrasadas_leidas_cantidad' => $leidas,
             'dosis_atrasadas_desde' => $atrasadas[0]['fecha_hora_programada'] ?? null,
         ];
     }

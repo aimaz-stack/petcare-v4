@@ -39,42 +39,43 @@ import { ActivatedRoute } from '@angular/router';
     <div class="titulo-pagina">
       <div>
         <h1>{{ 'Colaboradores' | traducir }}</h1>
-        <p>{{ 'Elige una mascota y decide qué puede hacer cada colaborador.' | traducir }}</p>
       </div>
     </div>
     <app-estado [error]="error()" [aviso]="aviso()" [ocupado]="ocupado()" />
-    <section class="panel bloque">
-      <h2>{{ 'Introducir código' | traducir }}</h2>
-      <p>
-        {{
-          'Introduce el código que te ha dado el propietario para añadir la mascota a tu cuenta.'
-            | traducir
-        }}
-      </p>
-      <app-formulario
-        [campos]="campoCodigo"
-        [valores]="valoresCodigo"
-        [ocupado]="ocupado()"
-        etiquetaGuardar="Consultar invitación"
-        (guardar)="consultar($event)"
-        (cancelar)="cancelarInvitacion()"
-      />
-      @if (invitacion(); as i) {
-        <div class="confirmacion">
-          <h3>{{ i.nombre }}</h3>
-          <p>
-            {{ 'Permiso' | traducir }}: {{ i.permiso | traducir }} · {{ 'Caduca' | traducir }}:
-            {{ i.caduca_en | fechaLocalizada: 'medium' }}
-          </p>
-          <p>{{ resumen(i.permisos) }}</p>
-          <button class="boton primario" [disabled]="ocupado()" (click)="aceptar()">
-            {{ 'Aceptar invitación' | traducir }}</button
-          ><button class="boton" [disabled]="ocupado()" (click)="cancelarInvitacion()">
-            {{ 'Cancelar' | traducir }}
-          </button>
-        </div>
-      }
-    </section>
+    @if (!conMascotaEnRuta()) {
+      <section class="panel bloque">
+        <h2>{{ 'Introducir código' | traducir }}</h2>
+        <p>
+          {{
+            'Introduce el código que te ha dado el propietario para añadir la mascota a tu cuenta.'
+              | traducir
+          }}
+        </p>
+        <app-formulario
+          [campos]="campoCodigo"
+          [valores]="valoresCodigo"
+          [ocupado]="ocupado()"
+          etiquetaGuardar="Consultar invitación"
+          (guardar)="consultar($event)"
+          (cancelar)="cancelarInvitacion()"
+        />
+        @if (invitacion(); as i) {
+          <div class="confirmacion">
+            <h3>{{ i.nombre }}</h3>
+            <p>
+              {{ 'Permiso' | traducir }}: {{ i.permiso | traducir }} · {{ 'Caduca' | traducir }}:
+              {{ i.caduca_en | fechaLocalizada: 'medium' }}
+            </p>
+            <p>{{ resumen(i.permisos) }}</p>
+            <button class="boton primario" [disabled]="ocupado()" (click)="aceptar()">
+              {{ 'Aceptar invitación' | traducir }}</button
+            ><button class="boton" [disabled]="ocupado()" (click)="cancelarInvitacion()">
+              {{ 'Cancelar' | traducir }}
+            </button>
+          </div>
+        }
+      </section>
+    }
     @if (app.mascota(); as m) {
       @if (m.permiso === 'propietario') {
         <section class="panel bloque">
@@ -206,6 +207,7 @@ export class ColaboradoresComponent extends PaginaApi implements OnInit {
   readonly codigos = signal<Codigo[]>([]);
   readonly codigoGenerado = signal('');
   readonly revocando = signal<Colaborador | null>(null);
+  readonly conMascotaEnRuta = signal(false);
   readonly invitacion = signal<{
     nombre: string;
     permiso: Permiso;
@@ -238,6 +240,7 @@ export class ColaboradoresComponent extends PaginaApi implements OnInit {
     return this.camposPermisos;
   }
   ngOnInit() {
+    this.conMascotaEnRuta.set(this.ruta.snapshot.queryParamMap.has('mascota'));
     const id = Number(this.ruta.snapshot.queryParamMap.get('mascota'));
     if (this.app.mascotas().some((m) => m.id === id)) this.app.mascotaSeleccionada.set(id);
     void this.ejecutar(() => this.cargar());

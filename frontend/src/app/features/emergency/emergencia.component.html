@@ -1,198 +1,447 @@
 <div class="emergencia-clinica" [class.emergencia-presentacion]="presentacion()">
-<div class="pantalla-clinica">
-@if (!refugio && app.mascotas().length) {
-  <app-navegacion-mascota
-    [mascotaId]="mascota()?.id ?? app.mascotaSeleccionada()"
-    activa="emergencia"
-    [ocupado]="ocupado()"
-    [mostrarSelector]="!presentacion()"
-    (cambio)="seleccionar($event)"
-  />
-}
-<div class="titulo-pagina">
-  <div>
-    <h1>{{ 'Emergencia veterinaria' | traducir }}</h1>
-    <p>{{ 'Información sanitaria de tu mascota para mostrar al personal veterinario.' | traducir }}</p>
-  </div>
-  @if (mascota(); as actual) {
-    <div class="pestanas">
-      @if (refugio) { <a class="boton" routerLink="/refugio" [queryParams]="{animal:actual.id}">{{ 'Volver a la ficha' | traducir }}</a> }
-      @else if (presentacion()) { <a class="boton" [routerLink]="['/mascotas', actual.id]">{{ 'Volver a la ficha' | traducir }}</a> }
-      @else { <a class="boton" [routerLink]="['/mascotas',actual.id,'emergencia']">{{ 'Presentación clínica' | traducir }}</a> }
-      <button class="boton primario" [disabled]="ocupado()" (click)="imprimir()">{{ 'Imprimir / Guardar PDF' | traducir }}</button>
-    </div>
-  }
-</div>
-<div class="panel aviso-urgencia">
-  <p><strong>{{ 'Si tu mascota necesita atención urgente, contacta con un servicio veterinario de urgencias.' | traducir }}</strong>
-    {{ 'No retrases la atención por consultar esta ficha.' | traducir }}</p>
-</div>
-
-<app-estado [error]="error()" [ocupado]="ocupado()" />
-
-@if (mascota(); as mascota) {
-  <section class="panel identificacion" aria-labelledby="identificacion-emergencia">
-    @if (mascota.foto_url) { <img class="foto-clinica" [src]="mascota.foto_url" [alt]="mascota.nombre"> }
-    <h2 id="identificacion-emergencia">{{ mascota.nombre }}</h2>
-    <p>{{ mascota.otra_especie || (mascota.especie.nombre | traducir) }}@if (mascota.raza) { · {{ mascota.raza }}}</p>
-    <dl class="ficha">
+  <div class="pantalla-clinica">
+    @if (!refugio && app.mascotas().length) {
+      <app-navegacion-mascota
+        [mascotaId]="mascota()?.id ?? app.mascotaSeleccionada()"
+        activa="emergencia"
+        [ocupado]="ocupado()"
+        [mostrarSelector]="!presentacion()"
+        (cambio)="seleccionar($event)"
+      />
+    }
+    <div class="titulo-pagina">
       <div>
-        <dt>{{ 'Peso actual' | traducir }}</dt>
-        <dd>{{ mascota.peso_actual_kg ? mascota.peso_actual_kg + ' kg' : ('Sin registrar' | traducir) }}</dd>
+        <h1>{{ 'Emergencia veterinaria' | traducir }}</h1>
+        <p>
+          {{
+            'Información sanitaria de tu mascota para mostrar al personal veterinario.' | traducir
+          }}
+        </p>
       </div>
-      <div><dt>{{ 'Microchip' | traducir }}</dt><dd>{{ mascota.microchip || ('Sin registrar' | traducir) }}</dd></div>
-      <div><dt>{{ 'Sexo' | traducir }}</dt><dd>{{ (mascota.sexo || 'Sin registrar') | traducir }}</dd></div>
-      <div><dt>{{ 'Esterilización' | traducir }}</dt><dd>{{ mascota.esterilizacion | traducir }}</dd></div>
-      <div><dt>{{ 'Edad' | traducir }}</dt><dd>@if (edad(mascota); as e) { {{ e.cantidad }} {{ e.unidad | traducir }} @if (e.aproximada) { ({{ 'aproximada' | traducir }}) } } @else { {{ 'Sin registrar' | traducir }} }</dd></div>
-    </dl>
-    @if (mascota.observaciones && !presentacion()) {
-      <h3>{{ 'Observaciones de la ficha' | traducir }}</h3>
-      <p class="texto-libre">{{ mascota.observaciones }}</p>
-    }
-    @if (!presentacion()) { <a [routerLink]="['/mascotas', mascota.id]">{{ 'Ver ficha de mascota' | traducir }}</a> }
-  </section>
-
-  @if (mascotaConsultada() === mascota.id) {
-  <div class="datos-emergencia">
-    <section class="panel" aria-labelledby="alergias-emergencia">
-      <h2 id="alergias-emergencia">{{ 'Alergias registradas' | traducir }}</h2>
-      @if (mascota.condiciones_cronicas) {
-        <p class="texto-libre"><strong class="gravedad">{{ 'Condiciones crónicas relevantes' | traducir }}:</strong> {{ mascota.condiciones_cronicas }}</p>
-      }
-      @if (historial() === 'error') {
-        <p>{{ 'No se pudieron cargar las alergias ni los antecedentes.' | traducir }}</p>
-      } @else if (historial() !== null) {
-        <ul class="registros">
-          @for (alergia of alergias(); track alergia.id) {
-            <li>
-              <h3>{{ alergia.titulo }}</h3>
-              <p><strong class="gravedad">{{ 'Gravedad' | traducir }}:</strong> {{ (texto(alergia, 'gravedad') || 'Sin registrar') | traducir }}</p>
-              @if (texto(alergia, 'sintomas'); as sintomas) {
-                <p class="texto-libre"><strong>{{ 'Síntomas' | traducir }}:</strong> {{ sintomas }}</p>
-              }
-              @if (texto(alergia, 'observaciones'); as observaciones) {
-                <p class="texto-libre">{{ observaciones }}</p>
-              }
-            </li>
-          } @empty {
-            <li>{{ 'No hay alergias registradas. Esto no descarta que existan.' | traducir }}</li>
+      @if (mascota(); as actual) {
+        <div class="pestanas acciones-emergencia-escritorio">
+          @if (refugio) {
+            <a class="boton" routerLink="/refugio" [queryParams]="{ animal: actual.id }">{{
+              'Volver a la ficha' | traducir
+            }}</a>
+          } @else if (presentacion()) {
+            <a class="boton" [routerLink]="['/mascotas', actual.id]">{{
+              'Volver a la ficha' | traducir
+            }}</a>
+          } @else {
+            <a class="boton" [routerLink]="['/mascotas', actual.id, 'emergencia']">{{
+              'Presentación clínica' | traducir
+            }}</a>
           }
-        </ul>
+          <button class="boton primario" [disabled]="ocupado()" (click)="imprimir()">
+            {{ 'Imprimir / Guardar PDF' | traducir }}
+          </button>
+        </div>
       }
-    </section>
-
-    <section class="panel" aria-labelledby="tratamientos-emergencia">
-      <h2 id="tratamientos-emergencia">{{ 'Tratamientos en curso' | traducir }}</h2>
-      @if (tratamientos(); as datos) {
-        @if (datos === 'error') {
-          <p>{{ 'No se pudieron cargar los tratamientos.' | traducir }}</p>
-        } @else {
-          <ul class="registros">
-            @for (tratamiento of datos; track tratamiento.id) {
-              @let pauta = tratamiento.version_actual;
-              <li>
-                <h3>{{ tratamiento.nombre }}</h3>
-                <p>{{ pauta.fecha_inicio | fechaLocalizada:'mediumDate' }} → {{ pauta.fecha_fin ? (pauta.fecha_fin | fechaLocalizada:'mediumDate') : ('Sin fecha de fin' | traducir) }}</p>
-                @if (pauta.cantidad) {
-                  <p><strong>{{ 'Cantidad pautada' | traducir }}:</strong> {{ pauta.cantidad }} {{ pauta.unidad }}</p>
-                }
-                <p>{{ pauta.tipo_frecuencia | traducir }} @if (pauta.horarios?.length) { · {{ pauta.horarios?.join(', ') }} }</p>
-                <p><strong>{{ 'Última toma administrada' | traducir }}:</strong> {{ tratamiento.ultima_toma_en ? (tratamiento.ultima_toma_en | fechaLocalizada:'medium') : ('Sin registrar' | traducir) }}</p>
-                <p class="texto-libre">{{ pauta.indicaciones }}</p>
-              </li>
-            } @empty {
-              <li>{{ 'No hay tratamientos en curso registrados.' | traducir }}</li>
-            }
-          </ul>
-          @if (!presentacion()) { <a routerLink="/tratamientos" [queryParams]="{mascota: mascota.id}">{{ 'Ver pautas y dosis registradas' | traducir }}</a> }
-        }
-      }
-    </section>
-
-    @if (historial() !== null && historial() !== 'error') {
-      <section class="panel" aria-labelledby="antecedentes-emergencia">
-        <h2 id="antecedentes-emergencia">{{ 'Antecedentes recientes' | traducir }}</h2>
-        @if (ultimaConsulta(); as consulta) {
-          <div class="antecedente">
-            <h3>{{ 'Última consulta registrada' | traducir }}</h3>
-            <p>{{ consulta.titulo }} · {{ consulta.fecha! | fechaLocalizada:'mediumDate' }}</p>
-            @if (texto(consulta, 'diagnostico'); as diagnostico) {
-              <p class="texto-libre"><strong>{{ 'Diagnóstico' | traducir }}:</strong> {{ diagnostico }}</p>
-            }
-            @if (texto(consulta, 'clinica_veterinario'); as clinica) {
-              <p class="texto-libre"><strong>{{ 'Clínica o veterinario' | traducir }}:</strong> {{ clinica }}</p>
-            }
-          </div>
-        }
-        @if (vacunasRecientes().length) {
-          <div class="antecedente">
-            <h3>{{ 'Vacunas recientes' | traducir }}</h3>
-            @for (vacuna of vacunasRecientes(); track vacuna.id) { <p>{{ vacuna.titulo }} · {{ vacuna.fecha! | fechaLocalizada:'mediumDate' }}</p> }
-          </div>
-        }
-        @if (desparasitacionesRecientes().length) {
-          <div class="antecedente"><h3>{{ 'Desparasitaciones recientes' | traducir }}</h3>
-            @for (ultima of desparasitacionesRecientes(); track ultima.id) { <p>{{ ultima.titulo }} · {{ ultima.fecha! | fechaLocalizada:'mediumDate' }}</p> }
-          </div>
-        }
-        @if (!ultimaConsulta() && !ultimaVacuna() && !ultimaDesparasitacion()) {
-          <p>{{ 'No hay antecedentes recientes registrados.' | traducir }}</p>
-        }
-        @if (!presentacion()) { <a routerLink="/historial" [queryParams]="{mascota: mascota.id}">{{ 'Ver historial veterinario' | traducir }}</a> }
-      </section>
-    }
-    <section class="panel">
-      <h2>{{ 'Contactos de emergencia' | traducir }}</h2>
-      @for (c of listaContactos(); track $index) { <p>{{ c.nombre }} · <a class="enlace-boton" [href]="'tel:'+c.telefono">{{ c.telefono }}</a></p> }
-      @if (contactos()==='error') { <p>{{ 'No se pudieron cargar los contactos.' | traducir }}</p> }
-      @if (mascota.clinica_habitual || mascota.telefono_clinica) {
-        <h3>{{ 'Clínica veterinaria habitual' | traducir }}</h3>
-        <p>{{ mascota.clinica_habitual }} @if (mascota.telefono_clinica) { · <a class="enlace-boton" [href]="'tel:'+mascota.telefono_clinica">{{ mascota.telefono_clinica }}</a> }</p>
-      }
-      @if (!listaContactos().length && contactos()!=='error' && !mascota.clinica_habitual && !mascota.telefono_clinica) { <p>{{ 'Sin contactos registrados' | traducir }}</p> }
-    </section>
-  </div>
-  @if (falloParcial()) {
-    <div class="bloque">
-      <button type="button" class="boton" [disabled]="ocupado()" (click)="cargar()">{{ 'Reintentar carga' | traducir }}</button>
     </div>
-  }
-  }
-} @else if (refugio) {
-  <a class="boton" routerLink="/refugio">{{ 'Volver al refugio' | traducir }}</a>
-} @else if (app.mascotas().length) {
-  <p class="panel">{{ 'No puedes consultar la ficha solicitada. Selecciona una de tus mascotas.' | traducir }}</p>
-  @if (presentacion()) { <a class="boton" routerLink="/mascotas">{{ 'Volver a mis mascotas' | traducir }}</a> }
-} @else {
-  <p class="panel">{{ 'No tienes mascotas disponibles para consultar.' | traducir }}</p>
-}
-</div>
-@if (mascota(); as m) {
-  <article class="impresion-clinica">
-    <h1>{{ 'Emergencia veterinaria' | traducir }} · {{ m.nombre }}</h1>
-    @if (m.foto_url) { <img class="foto-clinica" [src]="m.foto_url" [alt]="m.nombre"> }
-    <p>{{ m.otra_especie || (m.especie.nombre | traducir) }} · {{ m.raza || ('Sin registrar' | traducir) }} · {{ (m.sexo || 'Sin registrar') | traducir }} · {{ 'Esterilización' | traducir }}: {{ m.esterilizacion | traducir }}</p>
-    <p>{{ 'Peso actual' | traducir }}: {{ m.peso_actual_kg ? m.peso_actual_kg+' kg' : ('Sin registrar' | traducir) }} · {{ 'Microchip' | traducir }}: {{ m.microchip || ('Sin registrar' | traducir) }}
-      @if (edad(m); as e) { · {{ 'Edad' | traducir }}: {{ e.cantidad }} {{ e.unidad | traducir }} @if (e.aproximada) { ({{ 'aproximada' | traducir }}) } }
-    </p>
-    <h2>{{ 'Alergias registradas' | traducir }}</h2>
-    <p>@for (a of alergias().slice(0,6); track a.id) { {{ a.titulo.slice(0,70) }} ({{ (texto(a,'gravedad') || 'Sin registrar') | traducir }}). } @empty { {{ (historial()==='error'?'No se pudieron cargar las alergias ni los antecedentes.':'No hay alergias registradas. Esto no descarta que existan.') | traducir }} }</p>
-    @if (m.condiciones_cronicas) { <p><strong>{{ 'Condiciones crónicas relevantes' | traducir }}:</strong> {{ m.condiciones_cronicas }}</p> }
-    <h2>{{ 'Tratamientos en curso' | traducir }}</h2>
-    @for (t of listaTratamientos().slice(0,6); track t.id) {
-      <p><strong>{{ t.nombre.slice(0,80) }}</strong> · {{ t.version_actual.cantidad }} {{ t.version_actual.unidad }} · {{ t.version_actual.tipo_frecuencia | traducir }} · {{ t.version_actual.horarios?.slice(0,4)?.join(', ') }}
-        <br>{{ 'Última toma administrada' | traducir }}: {{ t.ultima_toma_en ? (t.ultima_toma_en | fechaLocalizada:'medium') : ('Sin registrar' | traducir) }}</p>
-    } @empty { <p>{{ (tratamientos()==='error'?'No se pudieron cargar los tratamientos.':'No hay tratamientos en curso registrados.') | traducir }}</p> }
-    <h2>{{ 'Antecedentes recientes' | traducir }}</h2>
-    @if (ultimaVacuna(); as r) { <p>{{ 'Última vacuna registrada' | traducir }}: {{ r.titulo.slice(0,80) }} · {{ r.fecha! | fechaLocalizada:'mediumDate' }}</p> }
-    @if (ultimaDesparasitacion(); as r) { <p>{{ 'Última desparasitación registrada' | traducir }}: {{ r.titulo.slice(0,80) }} · {{ r.fecha! | fechaLocalizada:'mediumDate' }}</p> }
-    @if (!ultimaVacuna() && !ultimaDesparasitacion()) { <p>{{ 'Sin registrar' | traducir }}</p> }
-    <h2>{{ 'Contactos de emergencia' | traducir }}</h2>
-    @for (c of listaContactos().slice(0,3); track $index) { <p>{{ c.nombre.slice(0,70) }} · {{ c.telefono }}</p> }
-    @if (m.clinica_habitual || m.telefono_clinica) { <p>{{ m.clinica_habitual }} · {{ m.telefono_clinica }}</p> }
-    @if (alergias().length > 6 || listaTratamientos().length > 6 || listaContactos().length > 3) {
-      <p><strong>{{ 'Hay más registros. Consulta la ficha clínica completa en PetCare.' | traducir }}</strong></p>
+    <div class="panel aviso-urgencia">
+      <p>
+        <strong>{{
+          'Si tu mascota necesita atención urgente, contacta con un servicio veterinario de urgencias.'
+            | traducir
+        }}</strong>
+        {{ 'No retrases la atención por consultar esta ficha.' | traducir }}
+      </p>
+    </div>
+
+    <app-estado [error]="error()" [ocupado]="ocupado()" />
+
+    @if (mascota(); as mascota) {
+      <section class="panel identificacion" aria-labelledby="identificacion-emergencia">
+        @if (mascota.foto_url) {
+          <img class="foto-clinica" [src]="mascota.foto_url" [alt]="mascota.nombre" />
+        }
+        <h2 id="identificacion-emergencia">{{ mascota.nombre }}</h2>
+        <p>
+          {{ mascota.otra_especie || (mascota.especie.nombre | traducir) }}
+          @if (mascota.raza) {
+            · {{ mascota.raza }}
+          }
+        </p>
+        <dl class="ficha">
+          <div>
+            <dt>{{ 'Peso actual' | traducir }}</dt>
+            <dd>
+              {{
+                mascota.peso_actual_kg
+                  ? mascota.peso_actual_kg + ' kg'
+                  : ('Sin registrar' | traducir)
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'Microchip' | traducir }}</dt>
+            <dd>{{ mascota.microchip || ('Sin registrar' | traducir) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'Sexo' | traducir }}</dt>
+            <dd>{{ mascota.sexo || 'Sin registrar' | traducir }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'Esterilización' | traducir }}</dt>
+            <dd>{{ mascota.esterilizacion | traducir }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'Edad' | traducir }}</dt>
+            <dd>
+              @if (edad(mascota); as e) {
+                {{ e.cantidad }} {{ e.unidad | traducir }}
+                @if (e.aproximada) {
+                  ({{ 'aproximada' | traducir }})
+                }
+              } @else {
+                {{ 'Sin registrar' | traducir }}
+              }
+            </dd>
+          </div>
+        </dl>
+        @if (mascota.observaciones && !presentacion()) {
+          <h3>{{ 'Observaciones de la ficha' | traducir }}</h3>
+          <p class="texto-libre">{{ mascota.observaciones }}</p>
+        }
+        @if (!presentacion()) {
+          <a [routerLink]="['/mascotas', mascota.id]">{{ 'Ver ficha de mascota' | traducir }}</a>
+        }
+      </section>
+
+      @if (mascotaConsultada() === mascota.id) {
+        <div class="datos-emergencia">
+          <section
+            class="panel"
+            aria-labelledby="alergias-emergencia"
+            [class.tarjeta-sem-emergencia]="alergias().length || mascota.condiciones_cronicas"
+          >
+            <h2
+              id="alergias-emergencia"
+              [class.texto-emergencia-rojo]="alergias().length || mascota.condiciones_cronicas"
+            >
+              {{ 'Alergias registradas' | traducir }}
+            </h2>
+            @if (mascota.condiciones_cronicas) {
+              <p class="texto-libre">
+                <strong class="gravedad"
+                  >{{ 'Condiciones crónicas relevantes' | traducir }}:</strong
+                >
+                {{ mascota.condiciones_cronicas }}
+              </p>
+            }
+            @if (historial() === 'error') {
+              <p>{{ 'No se pudieron cargar las alergias ni los antecedentes.' | traducir }}</p>
+            } @else if (historial() !== null) {
+              <ul class="registros">
+                @for (alergia of alergias(); track alergia.id) {
+                  <li>
+                    <h3 class="texto-emergencia-rojo">{{ alergia.titulo }}</h3>
+                    <p>
+                      <strong class="gravedad">{{ 'Gravedad' | traducir }}:</strong>
+                      {{ texto(alergia, 'gravedad') || 'Sin registrar' | traducir }}
+                    </p>
+                    @if (texto(alergia, 'sintomas'); as sintomas) {
+                      <p class="texto-libre">
+                        <strong>{{ 'Síntomas' | traducir }}:</strong> {{ sintomas }}
+                      </p>
+                    }
+                    @if (texto(alergia, 'observaciones'); as observaciones) {
+                      <p class="texto-libre">{{ observaciones }}</p>
+                    }
+                  </li>
+                } @empty {
+                  <li>
+                    {{ 'No hay alergias registradas. Esto no descarta que existan.' | traducir }}
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+
+          <section
+            class="panel"
+            aria-labelledby="tratamientos-emergencia"
+            [class.tarjeta-sem-emergencia]="tieneTratamientos()"
+          >
+            <h2 id="tratamientos-emergencia" [class.texto-emergencia-rojo]="tieneTratamientos()">
+              {{ 'Tratamientos en curso' | traducir }}
+            </h2>
+            @if (tratamientos(); as datos) {
+              @if (datos === 'error') {
+                <p>{{ 'No se pudieron cargar los tratamientos.' | traducir }}</p>
+              } @else {
+                <ul class="registros">
+                  @for (tratamiento of datos; track tratamiento.id) {
+                    @let pauta = tratamiento.version_actual;
+                    <li>
+                      <h3 class="texto-emergencia-rojo">{{ tratamiento.nombre }}</h3>
+                      <p>
+                        {{ pauta.fecha_inicio | fechaLocalizada: 'mediumDate' }} →
+                        {{
+                          pauta.fecha_fin
+                            ? (pauta.fecha_fin | fechaLocalizada: 'mediumDate')
+                            : ('Sin fecha de fin' | traducir)
+                        }}
+                      </p>
+                      @if (pauta.cantidad) {
+                        <p>
+                          <strong>{{ 'Cantidad pautada' | traducir }}:</strong> {{ pauta.cantidad }}
+                          {{ pauta.unidad }}
+                        </p>
+                      }
+                      <p>
+                        {{ pauta.tipo_frecuencia | traducir }}
+                        @if (pauta.horarios?.length) {
+                          · {{ pauta.horarios?.join(', ') }}
+                        }
+                      </p>
+                      <p>
+                        <strong>{{ 'Última toma administrada' | traducir }}:</strong>
+                        {{
+                          tratamiento.ultima_toma_en
+                            ? (tratamiento.ultima_toma_en | fechaLocalizada: 'medium')
+                            : ('Sin registrar' | traducir)
+                        }}
+                      </p>
+                      @if (tratamiento.dosis_atrasadas_cantidad) {
+                        <p class="dosis-atrasada-emergencia">
+                          <strong>{{ 'Dosis atrasadas' | traducir }}:</strong>
+                          {{ tratamiento.dosis_atrasadas_cantidad }}
+                        </p>
+                      }
+                      @if (tratamiento.dosis_atrasadas_leidas_cantidad) {
+                        <p class="dosis-atrasada-emergencia">
+                          <strong>{{ 'No administrada (leída)' | traducir }}:</strong>
+                          {{ tratamiento.dosis_atrasadas_leidas_cantidad }}
+                        </p>
+                      }
+                      <p class="texto-libre">{{ pauta.indicaciones }}</p>
+                    </li>
+                  } @empty {
+                    <li>{{ 'No hay tratamientos en curso registrados.' | traducir }}</li>
+                  }
+                </ul>
+                @if (!presentacion()) {
+                  <a routerLink="/tratamientos" [queryParams]="{ mascota: mascota.id }">{{
+                    'Ver pautas y dosis registradas' | traducir
+                  }}</a>
+                }
+              }
+            }
+          </section>
+
+          @if (historial() !== null && historial() !== 'error') {
+            @if (pesos().length) {
+              <section class="panel" aria-labelledby="pesos-emergencia">
+                <h2 id="pesos-emergencia">{{ 'Histórico de pesos' | traducir }}</h2>
+                <app-grafico
+                  titulo="Evolución del peso (kg)"
+                  tipo="linea"
+                  etiquetaDatos="Ver historial de peso"
+                  [destacado]="
+                    pesos().length ? ('Peso actual' | traducir) + ': ' + pesos().at(-1)!.titulo : ''
+                  "
+                  [filas]="graficoPesos()"
+                  [series]="['Peso (kg)']"
+                />
+              </section>
+            }
+            <section class="panel" aria-labelledby="antecedentes-emergencia">
+              <h2 id="antecedentes-emergencia">{{ 'Antecedentes recientes' | traducir }}</h2>
+              @if (ultimaConsulta(); as consulta) {
+                <div class="antecedente">
+                  <h3>{{ 'Última consulta registrada' | traducir }}</h3>
+                  <p>
+                    {{ consulta.titulo }} · {{ consulta.fecha! | fechaLocalizada: 'mediumDate' }}
+                  </p>
+                  @if (texto(consulta, 'diagnostico'); as diagnostico) {
+                    <p class="texto-libre">
+                      <strong>{{ 'Diagnóstico' | traducir }}:</strong> {{ diagnostico }}
+                    </p>
+                  }
+                  @if (texto(consulta, 'clinica_veterinario'); as clinica) {
+                    <p class="texto-libre">
+                      <strong>{{ 'Clínica o veterinario' | traducir }}:</strong> {{ clinica }}
+                    </p>
+                  }
+                </div>
+              }
+              @if (vacunasRecientes().length) {
+                <div class="antecedente">
+                  <h3>{{ 'Vacunas recientes' | traducir }}</h3>
+                  @for (vacuna of vacunasRecientes(); track vacuna.id) {
+                    <p>{{ vacuna.titulo }} · {{ vacuna.fecha! | fechaLocalizada: 'mediumDate' }}</p>
+                  }
+                </div>
+              }
+              @if (desparasitacionesRecientes().length) {
+                <div class="antecedente">
+                  <h3>{{ 'Desparasitaciones recientes' | traducir }}</h3>
+                  @for (ultima of desparasitacionesRecientes(); track ultima.id) {
+                    <p>{{ ultima.titulo }} · {{ ultima.fecha! | fechaLocalizada: 'mediumDate' }}</p>
+                  }
+                </div>
+              }
+              @if (!ultimaConsulta() && !ultimaVacuna() && !ultimaDesparasitacion()) {
+                <p>{{ 'No hay antecedentes recientes registrados.' | traducir }}</p>
+              }
+              @if (!presentacion()) {
+                <a routerLink="/historial" [queryParams]="{ mascota: mascota.id }">{{
+                  'Ver historial veterinario' | traducir
+                }}</a>
+              }
+            </section>
+          }
+          <section class="panel">
+            <h2>{{ 'Contactos de emergencia' | traducir }}</h2>
+            @for (c of listaContactos(); track $index) {
+              <p>
+                {{ c.nombre }} ·
+                <a class="enlace-boton" [href]="'tel:' + c.telefono">{{ c.telefono }}</a>
+              </p>
+            }
+            @if (contactos() === 'error') {
+              <p>{{ 'No se pudieron cargar los contactos.' | traducir }}</p>
+            }
+            @if (mascota.clinica_habitual || mascota.telefono_clinica) {
+              <h3>{{ 'Clínica veterinaria habitual' | traducir }}</h3>
+              <p>
+                {{ mascota.clinica_habitual }}
+                @if (mascota.telefono_clinica) {
+                  ·
+                  <a class="enlace-boton" [href]="'tel:' + mascota.telefono_clinica">{{
+                    mascota.telefono_clinica
+                  }}</a>
+                }
+              </p>
+            }
+            @if (
+              !listaContactos().length &&
+              contactos() !== 'error' &&
+              !mascota.clinica_habitual &&
+              !mascota.telefono_clinica
+            ) {
+              <p>{{ 'Sin contactos registrados' | traducir }}</p>
+            }
+          </section>
+        </div>
+        @if (falloParcial()) {
+          <div class="bloque">
+            <button type="button" class="boton" [disabled]="ocupado()" (click)="cargar()">
+              {{ 'Reintentar carga' | traducir }}
+            </button>
+          </div>
+        }
+      }
+    } @else if (refugio) {
+      <a class="boton" routerLink="/refugio">{{ 'Volver al refugio' | traducir }}</a>
+    } @else if (app.mascotas().length) {
+      <p class="panel">
+        {{ 'No puedes consultar la ficha solicitada. Selecciona una de tus mascotas.' | traducir }}
+      </p>
+      @if (presentacion()) {
+        <a class="boton" routerLink="/mascotas">{{ 'Volver a mis mascotas' | traducir }}</a>
+      }
+    } @else {
+      <p class="panel">{{ 'No tienes mascotas disponibles para consultar.' | traducir }}</p>
     }
-  </article>
-}
+  </div>
+  @if (mascota(); as m) {
+    <article class="impresion-clinica">
+      <h1>{{ 'Emergencia veterinaria' | traducir }} · {{ m.nombre }}</h1>
+      @if (m.foto_url) {
+        <img class="foto-clinica" [src]="m.foto_url" [alt]="m.nombre" />
+      }
+      <p>
+        {{ m.otra_especie || (m.especie.nombre | traducir) }} ·
+        {{ m.raza || ('Sin registrar' | traducir) }} · {{ m.sexo || 'Sin registrar' | traducir }} ·
+        {{ 'Esterilización' | traducir }}: {{ m.esterilizacion | traducir }}
+      </p>
+      <p>
+        {{ 'Peso actual' | traducir }}:
+        {{ m.peso_actual_kg ? m.peso_actual_kg + ' kg' : ('Sin registrar' | traducir) }} ·
+        {{ 'Microchip' | traducir }}: {{ m.microchip || ('Sin registrar' | traducir) }}
+        @if (edad(m); as e) {
+          · {{ 'Edad' | traducir }}: {{ e.cantidad }} {{ e.unidad | traducir }}
+          @if (e.aproximada) {
+            ({{ 'aproximada' | traducir }})
+          }
+        }
+      </p>
+      <h2>{{ 'Alergias registradas' | traducir }}</h2>
+      <p>
+        @for (a of alergias().slice(0, 6); track a.id) {
+          {{ a.titulo.slice(0, 70) }} ({{ texto(a, 'gravedad') || 'Sin registrar' | traducir }}).
+        } @empty {
+          {{
+            (historial() === 'error'
+              ? 'No se pudieron cargar las alergias ni los antecedentes.'
+              : 'No hay alergias registradas. Esto no descarta que existan.'
+            ) | traducir
+          }}
+        }
+      </p>
+      @if (m.condiciones_cronicas) {
+        <p>
+          <strong>{{ 'Condiciones crónicas relevantes' | traducir }}:</strong>
+          {{ m.condiciones_cronicas }}
+        </p>
+      }
+      <h2>{{ 'Tratamientos en curso' | traducir }}</h2>
+      @for (t of listaTratamientos().slice(0, 6); track t.id) {
+        <p>
+          <strong>{{ t.nombre.slice(0, 80) }}</strong> · {{ t.version_actual.cantidad }}
+          {{ t.version_actual.unidad }} · {{ t.version_actual.tipo_frecuencia | traducir }} ·
+          {{ t.version_actual.horarios?.slice(0, 4)?.join(', ') }} <br />{{
+            'Última toma administrada' | traducir
+          }}:
+          {{
+            t.ultima_toma_en
+              ? (t.ultima_toma_en | fechaLocalizada: 'medium')
+              : ('Sin registrar' | traducir)
+          }}
+        </p>
+      } @empty {
+        <p>
+          {{
+            (tratamientos() === 'error'
+              ? 'No se pudieron cargar los tratamientos.'
+              : 'No hay tratamientos en curso registrados.'
+            ) | traducir
+          }}
+        </p>
+      }
+      <h2>{{ 'Antecedentes recientes' | traducir }}</h2>
+      @if (ultimaVacuna(); as r) {
+        <p>
+          {{ 'Última vacuna registrada' | traducir }}: {{ r.titulo.slice(0, 80) }} ·
+          {{ r.fecha! | fechaLocalizada: 'mediumDate' }}
+        </p>
+      }
+      @if (ultimaDesparasitacion(); as r) {
+        <p>
+          {{ 'Última desparasitación registrada' | traducir }}: {{ r.titulo.slice(0, 80) }} ·
+          {{ r.fecha! | fechaLocalizada: 'mediumDate' }}
+        </p>
+      }
+      @if (!ultimaVacuna() && !ultimaDesparasitacion()) {
+        <p>{{ 'Sin registrar' | traducir }}</p>
+      }
+      <h2>{{ 'Contactos de emergencia' | traducir }}</h2>
+      @for (c of listaContactos().slice(0, 3); track $index) {
+        <p>{{ c.nombre.slice(0, 70) }} · {{ c.telefono }}</p>
+      }
+      @if (m.clinica_habitual || m.telefono_clinica) {
+        <p>{{ m.clinica_habitual }} · {{ m.telefono_clinica }}</p>
+      }
+      @if (alergias().length > 6 || listaTratamientos().length > 6 || listaContactos().length > 3) {
+        <p>
+          <strong>{{
+            'Hay más registros. Consulta la ficha clínica completa en PetCare.' | traducir
+          }}</strong>
+        </p>
+      }
+    </article>
+  }
 </div>

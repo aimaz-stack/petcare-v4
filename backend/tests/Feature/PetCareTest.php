@@ -395,4 +395,34 @@ class PetCareTest extends TestCase
         $this->getJson("$ruta/$semanal/dosis$rango")->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.fecha_hora_programada', '2026-03-29T07:00:00.000Z');
     }
+
+    public function test_marcar_dosis_como_leida_no_descuenta_stock_y_sigue_en_emergencias(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 21)->setTime(16, 0));
+        $this->actingAs(User::factory()->create());
+        $animal = $this->postJson('/api/mascotas', $this->ficha())->assertCreated()->json('id');
+        $medicamento = $this->postJson('/api/medicamentos', ['nombre' => 'Medicación leída', 'formato' => 'ml'])->assertCreated()->json('id');
+        $ruta = "/api/mascotas/$animal/tratamientos";
+        $id = $this->postJson($ruta, [
+            'nombre' => 'Antibiótico', 'tipo' => 'medicamento', 'medicamento_id' => $medicamento,
+            'indicaciones' => 'Cada 24h', 'cantidad' => 2, 'tipo_frecuencia' => 'diaria',
+            'fecha_inicio' => '2026-12-20', 'horarios' => ['09:00'], 'zona_horaria' => 'Europe/Madrid',
+        ])->assertCreated()->json('id');
+        $this->postJson("$ruta/$id/stock", ['unidades' => 5, 'aviso' => false])->assertOk();
+        $this->getJson($ruta)->assertOk()->assertJsonPath('0.dosis_atrasadas_cantidad', 2);
+        $dosis = $this->getJson("$ruta/$id/dosis?desde=2026-12-20&hasta=2026-12-21")->assertOk()->json('0');
+        $this->postJson("$ruta/$id/dosis", [
+            'estado' => 'leida',
+            'motivo_omision' => 'No administrada (leída)',
+            'version_tratamiento_id' => $dosis['version_tratamiento_id'],
+            'fecha_hora_programada' => $dosis['fecha_hora_programada'],
+        ])->assertCreated()->assertJsonPath('estado', 'leida');
+        $this->assertDatabaseHas('tratamientos', ['id' => $id, 'saldo_miles' => 5000]);
+        $this->getJson($ruta)->assertOk()
+            ->assertJsonPath('0.dosis_atrasadas_cantidad', 1)
+            ->assertJsonPath('0.dosis_atrasadas_leidas_cantidad', 1)
+            ->assertJsonPath('0.ultima_toma_en', null);
+        $this->getJson("$ruta/$id/dosis?desde=2026-12-20&hasta=2026-12-21")->assertOk()
+            ->assertJsonPath('0.estado', 'leida');
+    }
 }

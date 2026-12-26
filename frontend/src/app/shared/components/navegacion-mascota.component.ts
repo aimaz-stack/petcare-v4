@@ -18,19 +18,55 @@ export type SeccionMascota =
     :host {
       display: block;
     }
+    .titulo-pagina-mascota {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
     .cabecera-mascota {
-      flex: 1 1 auto;
+      width: 100%;
       min-width: 0;
     }
-    .titulo-pagina > .pestanas {
-      flex: 0 1 auto;
-      justify-content: flex-end;
+    .cabecera-fila {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .cabecera-izquierda {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .volver-compacto {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+      color: var(--muted, #586b60);
+      font-size: 18px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .volver-compacto:hover {
+      background: var(--fondo-suave, #e9f3ee);
+      color: var(--verde, #1e5641);
+    }
+    .emergencia-mascota-compacta {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 8px 12px;
+      flex-shrink: 0;
     }
     .desplegable-mascota {
       position: relative;
       display: inline-block;
       max-width: 100%;
-      margin: 4px 0 4px -6px;
+      margin: 2px 0;
     }
     .selector-titulo-mascota {
       display: inline-flex;
@@ -39,7 +75,7 @@ export type SeccionMascota =
       width: auto;
       max-width: 100%;
       font: inherit;
-      font-size: clamp(28px, 3.2vw, 38px);
+      font-size: clamp(24px, 3.2vw, 36px);
       font-weight: 700;
       line-height: 1.15;
       color: inherit;
@@ -111,98 +147,185 @@ export type SeccionMascota =
       color: var(--verde, #285b4d);
       font-weight: 600;
     }
+    .pestanas-mascota {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 2px;
+    }
+    .pestanas-mascota::-webkit-scrollbar {
+      display: none;
+    }
+    .pestanas-mascota .boton {
+      flex: 0 0 auto;
+      padding: 8px 13px;
+      min-height: 38px;
+      font-size: 13px;
+    }
+    .pestanas-mascota .boton.tab-marca {
+      background: var(--color-marca-suave);
+      color: var(--color-marca);
+      border-color: var(--color-marca);
+      font-weight: 700;
+    }
+    .pestanas-mascota .boton.tab-historial {
+      background: var(--color-historial-suave);
+      color: var(--color-historial);
+      border-color: var(--color-historial);
+      font-weight: 700;
+    }
+    .pestanas-mascota .boton.tab-tratamientos {
+      background: var(--color-tratamientos-suave);
+      color: var(--color-tratamientos);
+      border-color: var(--color-tratamientos);
+      font-weight: 700;
+    }
+    @media (max-width: 767px) {
+      .volver-escritorio,
+      .sobrelinea-mascota,
+      .meta-mascota-sub,
+      .etiqueta-emergencia-mascota,
+      .pestanas-mascota {
+        display: none;
+      }
+      .volver-compacto {
+        display: inline-flex;
+      }
+      .titulo-pagina-mascota {
+        gap: 8px;
+        margin-bottom: 12px;
+        padding-block: 4px;
+      }
+    }
   `,
   template: `
     @if (mostrarVolver()) {
-      <a class="volver" routerLink="/mascotas">{{ '← Mis mascotas' | traducir }}</a>
+      <a class="volver volver-escritorio" routerLink="/mascotas">{{
+        '← Mis mascotas' | traducir
+      }}</a>
     }
-    <div class="titulo-pagina">
+    <div class="titulo-pagina titulo-pagina-mascota">
       <div class="cabecera-mascota">
-        <p class="sobrelinea">{{ 'FICHA DE MASCOTA' | traducir }}</p>
-        @if (mostrarSelector() && (app.mascotas().length || permitirTodas())) {
-          <div class="desplegable-mascota">
-            <button
-              type="button"
-              class="selector-titulo-mascota"
-              [attr.aria-label]="'Mascota' | traducir"
-              [attr.aria-expanded]="abierto()"
-              aria-haspopup="listbox"
-              [disabled]="ocupado()"
-              (click)="alternar($event)"
-            >
-              <span class="nombre-mascota">{{ etiquetaActual() }}</span>
-              <svg
-                class="flecha-desplegable"
-                [class.abierta]="abierto()"
-                aria-hidden="true"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.75"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+        <p class="sobrelinea sobrelinea-mascota">{{ 'FICHA DE MASCOTA' | traducir }}</p>
+        <div class="cabecera-fila">
+          <div class="cabecera-izquierda">
+            @if (mostrarVolver()) {
+              <a
+                class="volver-compacto"
+                routerLink="/mascotas"
+                [attr.aria-label]="'Volver a mis mascotas' | traducir"
+                >←</a
               >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </button>
-            @if (abierto()) {
-              <div class="menu-mascotas" role="listbox" [attr.aria-label]="'Mascota' | traducir">
-                @if (permitirTodas()) {
-                  <button
-                    type="button"
-                    role="option"
-                    class="opcion-mascota"
-                    [class.activa]="mascotaId() === 0"
-                    [attr.aria-selected]="mascotaId() === 0"
-                    (click)="seleccionar(0)"
+            }
+            @if (mostrarSelector() && (app.mascotas().length || permitirTodas())) {
+              <div class="desplegable-mascota">
+                <button
+                  type="button"
+                  class="selector-titulo-mascota"
+                  [attr.aria-label]="'Mascota' | traducir"
+                  [attr.aria-expanded]="abierto()"
+                  aria-haspopup="listbox"
+                  [disabled]="ocupado()"
+                  (click)="alternar($event)"
+                >
+                  <span class="nombre-mascota">{{ etiquetaActual() }}</span>
+                  <svg
+                    class="flecha-desplegable"
+                    [class.abierta]="abierto()"
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
                   >
-                    {{ 'Todas las mascotas' | traducir }}
-                  </button>
-                }
-                @for (m of app.mascotas(); track m.id) {
-                  <button
-                    type="button"
-                    role="option"
-                    class="opcion-mascota"
-                    [class.activa]="mascotaId() === m.id"
-                    [attr.aria-selected]="mascotaId() === m.id"
-                    (click)="seleccionar(m.id)"
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+                @if (abierto()) {
+                  <div
+                    class="menu-mascotas"
+                    role="listbox"
+                    [attr.aria-label]="'Mascota' | traducir"
                   >
-                    {{ m.nombre }}
-                  </button>
+                    @if (permitirTodas()) {
+                      <button
+                        type="button"
+                        role="option"
+                        class="opcion-mascota"
+                        [class.activa]="mascotaId() === 0"
+                        [attr.aria-selected]="mascotaId() === 0"
+                        (click)="seleccionar(0)"
+                      >
+                        {{ 'Todas las mascotas' | traducir }}
+                      </button>
+                    }
+                    @for (m of app.mascotas(); track m.id) {
+                      <button
+                        type="button"
+                        role="option"
+                        class="opcion-mascota"
+                        [class.activa]="mascotaId() === m.id"
+                        [attr.aria-selected]="mascotaId() === m.id"
+                        (click)="seleccionar(m.id)"
+                      >
+                        {{ m.nombre }}
+                      </button>
+                    }
+                  </div>
                 }
               </div>
+            } @else if (mascotaActual(); as m) {
+              <h1>{{ m.nombre }}</h1>
             }
           </div>
-        } @else if (mascotaActual(); as m) {
-          <h1>{{ m.nombre }}</h1>
-        }
+          @if (mascotaId() > 0 && activa() !== 'emergencia') {
+            <a
+              class="boton acceso-emergencia emergencia-mascota-compacta"
+              [routerLink]="['/mascotas', mascotaId(), 'emergencia']"
+              [attr.aria-label]="'Emergencia veterinaria' | traducir"
+            >
+              <span aria-hidden="true">✚</span>
+              <span class="etiqueta-emergencia-mascota">{{
+                'Emergencia veterinaria' | traducir
+              }}</span>
+            </a>
+          }
+        </div>
         @if (mascotaActual(); as m) {
-          <p>{{ m.otra_especie || m.especie.nombre | traducir }} · {{ m.permiso | traducir }}</p>
+          <p class="meta-mascota-sub">
+            {{ m.otra_especie || m.especie.nombre | traducir }} · {{ m.permiso | traducir }}
+          </p>
         }
       </div>
       @if (mascotaId() > 0) {
-        <div class="pestanas">
+        <nav class="pestanas-mascota" [attr.aria-label]="'FICHA DE MASCOTA' | traducir">
           <a
             class="boton"
-            [class.primario]="activa() === 'ficha'"
+            [class.tab-marca]="activa() === 'ficha'"
             [attr.aria-current]="activa() === 'ficha' ? 'page' : null"
             [routerLink]="['/mascotas', mascotaId()]"
             >{{ 'Ficha' | traducir }}</a
           >
           <a
             class="boton"
-            [class.primario]="activa() === 'historial'"
+            [class.tab-historial]="activa() === 'historial'"
             [attr.aria-current]="activa() === 'historial' ? 'page' : null"
             routerLink="/historial"
             [queryParams]="{ mascota: mascotaId() }"
-            >{{ 'Historial veterinario' | traducir }}</a
+            >{{ 'Historial' | traducir }}</a
           >
           <a
             class="boton"
-            [class.primario]="activa() === 'tratamientos'"
+            [class.tab-tratamientos]="activa() === 'tratamientos'"
             [attr.aria-current]="activa() === 'tratamientos' ? 'page' : null"
             routerLink="/tratamientos"
             [queryParams]="{ mascota: mascotaId() }"
@@ -210,29 +333,14 @@ export type SeccionMascota =
           >
           <a
             class="boton"
-            [class.primario]="activa() === 'calendario'"
-            [attr.aria-current]="activa() === 'calendario' ? 'page' : null"
-            routerLink="/calendario"
-            [queryParams]="{ mascota: mascotaId() }"
-            >{{ 'Calendario' | traducir }}</a
-          >
-          <a
-            class="boton"
-            [class.primario]="activa() === 'colaboradores'"
+            [class.tab-marca]="activa() === 'colaboradores'"
             [attr.aria-current]="activa() === 'colaboradores' ? 'page' : null"
             routerLink="/colaboradores"
             [queryParams]="{ mascota: mascotaId() }"
             >{{ 'Compartir' | traducir }}</a
           >
-          <a
-            class="boton acceso-emergencia"
-            [class.seleccionado]="activa() === 'emergencia'"
-            [attr.aria-current]="activa() === 'emergencia' ? 'page' : null"
-            [routerLink]="['/mascotas', mascotaId(), 'emergencia']"
-            ><span aria-hidden="true">✚</span> {{ 'Emergencia veterinaria' | traducir }}</a
-          >
           <ng-content />
-        </div>
+        </nav>
       }
     </div>
     @if (mostrarAyudaSinMascotas() && !app.mascotas().length) {

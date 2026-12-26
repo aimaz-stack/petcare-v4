@@ -98,6 +98,7 @@ export interface Tratamiento {
   resumen_stock?: ResumenStock;
   ultima_toma_en?: string | null;
   dosis_atrasadas_cantidad?: number;
+  dosis_atrasadas_leidas_cantidad?: number;
   dosis_atrasadas_desde?: string | null;
 }
 export interface Resolucion {

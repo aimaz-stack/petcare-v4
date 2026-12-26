@@ -1,5 +1,14 @@
-import { ChangeDetectorRef, Component, inject, input, output, OnChanges } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  OnChanges,
+  output,
+  viewChild,
+} from '@angular/core';
+import { FormsModule, NgForm } from '@angular/forms';
 import { DatosFormulario, ValorCampo } from '../models/api';
 import { TraducirPipe } from '../pipes/traducir.pipe';
 import { aceptarArchivos, validarArchivo } from '../models/archivos';
@@ -40,6 +49,7 @@ export interface Campo {
   template: `<form
     class="formulario-datos"
     #form="ngForm"
+    #formEl
     (ngSubmit)="!ocupado() && form.valid && guardar.emit(datos)"
     [attr.aria-busy]="ocupado()"
   >
@@ -253,6 +263,16 @@ export class FormularioCamposComponent implements OnChanges {
   readonly prefijo = input('form-' + ++FormularioCamposComponent.secuencia + '-');
   readonly guardar = output<DatosFormulario>();
   readonly cancelar = output();
+  private readonly formEl = viewChild<ElementRef<HTMLFormElement>>('formEl');
+  private readonly ngForm = viewChild<NgForm>('form');
+  enviar(): boolean {
+    if (this.ocupado() || this.ngForm()?.invalid) {
+      this.formEl()?.nativeElement.reportValidity();
+      return false;
+    }
+    this.guardar.emit(this.datos);
+    return true;
+  }
   datos: DatosFormulario = {};
   readonly accionCampo = output<{ clave: string; datos: DatosFormulario }>();
   readonly cambioCampo = output<{ clave: string; valor: ValorCampo }>();

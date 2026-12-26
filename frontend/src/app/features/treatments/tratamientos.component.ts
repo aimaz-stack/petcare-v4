@@ -1,4 +1,13 @@
-import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import {
@@ -37,6 +46,13 @@ import { StockTratamientoComponent } from './stock-tratamiento.component';
     AltaCatalogoComponent,
     StockTratamientoComponent,
   ],
+  styles: `
+    @media (max-width: 767px) {
+      .acciones-tratamiento-escritorio {
+        display: none;
+      }
+    }
+  `,
   template: `
     <app-navegacion-mascota
       [mascotaId]="app.mascotaSeleccionada()"
@@ -48,7 +64,6 @@ import { StockTratamientoComponent } from './stock-tratamiento.component';
     <div class="titulo-pagina">
       <div>
         <h1>{{ 'Tratamientos' | traducir }}</h1>
-        <p>{{ 'Las instrucciones claras. Cada administración con su historia.' | traducir }}</p>
       </div>
       @if (puedeEditar()) {
         <button class="boton primario" (click)="nuevo()">
@@ -57,6 +72,33 @@ import { StockTratamientoComponent } from './stock-tratamiento.component';
       }
     </div>
     <app-estado [error]="error()" [aviso]="aviso()" [ocupado]="ocupado()" />
+    @if (confirmarSalida()) {
+      <section class="panel confirmacion" role="alertdialog" aria-modal="false">
+        <h2>{{ 'Tienes cambios sin guardar' | traducir }}</h2>
+        <p>{{ '¿Quieres guardar lo que has escrito o cancelar la edición?' | traducir }}</p>
+        <div class="pestanas">
+          <button
+            type="button"
+            class="boton primario"
+            [disabled]="ocupado()"
+            (click)="guardarYSalir()"
+          >
+            {{ 'Guardar' | traducir }}
+          </button>
+          <button
+            type="button"
+            class="boton peligro"
+            [disabled]="ocupado()"
+            (click)="descartarYSalir()"
+          >
+            {{ 'Descartar' | traducir }}
+          </button>
+          <button type="button" class="boton" [disabled]="ocupado()" (click)="seguirEditando()">
+            {{ 'Seguir editando' | traducir }}
+          </button>
+        </div>
+      </section>
+    }
     @if (editando()) {
       <section class="panel bloque">
         <h2>{{ (editado() ? 'Cambiar pauta' : 'Nuevo tratamiento') | traducir }}</h2>
@@ -82,6 +124,7 @@ import { StockTratamientoComponent } from './stock-tratamiento.component';
       <section class="panel confirmacion">
         <h2>{{ 'Cerrar tratamiento' | traducir }}</h2>
         <app-formulario
+          #cierre
           [campos]="camposCierre"
           [valores]="valoresCierre"
           [ocupado]="ocupado()"
@@ -90,167 +133,357 @@ import { StockTratamientoComponent } from './stock-tratamiento.component';
         />
       </section>
     }
-    <div class="lista-tratamientos">
-      @for (t of tratamientosOrdenados(); track t.id) {
-        <section class="panel" [id]="'tratamiento-' + t.id">
-          <div class="titulo-seccion">
-            <div>
-              <span class="insignia">{{ t.estado | traducir }}</span>
-              <h2>{{ t.nombre }}</h2>
-              <small
-                >{{ t.tipo | traducir }} · {{ 'Versión' | traducir }}
-                {{ t.version_actual.numero_version }}</small
-              >
-            </div>
-            <div class="pestanas">
-              @if (puedeEditar(t) && t.estado === 'en_curso') {
-                <button class="boton pequeno" (click)="editar(t)">
-                  {{ 'Cambiar pauta' | traducir }}</button
-                ><button class="boton pequeno" (click)="cerrando.set(t)">
-                  {{ 'Finalizar o cancelar' | traducir }}
-                </button>
-              }
-              @if (t.dosis_atrasadas_cantidad && puedeRegistrar()) {
-                <button class="boton primario" (click)="administrarPendientes(t)">
-                  {{ 'Administrar' | traducir }}
-                </button>
-              }
-              <button class="boton" (click)="seleccionar(t)">{{ 'Ver dosis' | traducir }}</button>
-            </div>
-          </div>
-          <p class="texto-libre">{{ t.version_actual.indicaciones }}</p>
-          @if (t.dosis_atrasadas_cantidad) {
-            <p class="aviso-error">
-              <strong>{{ t.dosis_atrasadas_cantidad }}</strong>
-              {{
-                (t.dosis_atrasadas_cantidad === 1
-                  ? 'dosis atrasada sin administrar desde'
-                  : 'dosis atrasadas sin administrar desde'
-                ) | traducir
-              }}
-              {{ t.dosis_atrasadas_desde! | fechaLocalizada: 'medium' }}
-            </p>
-          }
-          <p>
-            {{ t.version_actual.tipo_frecuencia | traducir }} · {{ t.version_actual.cantidad }}
-            {{ t.version_actual.unidad }} · {{ t.version_actual.fecha_inicio }} →
-            {{ t.version_actual.fecha_fin || ('Sin fecha de fin' | traducir) }}
-          </p>
-          <details>
-            <summary>{{ 'Historial de pautas' | traducir }}</summary>
-            @for (v of t.versiones; track v.id) {
-              <article class="registro-auditoria">
-                <strong>{{ 'Versión' | traducir }} {{ v.numero_version }}</strong>
-                <p>
-                  {{ v.tipo_frecuencia | traducir }} · {{ v.horarios?.join(', ') }} ·
-                  {{ v.intervalo_horas }} · {{ v.dias_semana?.join(', ') }}
-                </p>
-                <p>{{ v.indicaciones }}</p>
-                <small>{{ v.motivo_cambio }}</small>
-              </article>
-            }
-          </details>
-          <app-stock-tratamiento
-            [tratamiento]="t"
-            [ruta]="'mascotas/' + t.mascota_id + '/tratamientos/' + t.id"
-            [editable]="puedeEditar()"
-            [abrir]="stockObjetivo() === t.id"
-            (actualizado)="actualizarStock($event)"
-          />
-        </section>
-      } @empty {
-        <p class="panel vacio">{{ 'No hay tratamientos para esta mascota.' | traducir }}</p>
-      }
-    </div>
-    @if (seleccionado(); as t) {
-      <section class="panel bloque" id="panel-dosis">
-        <div class="titulo-seccion">
-          <h2>
-            {{ (soloPendientes() ? 'Dosis pendientes de' : 'Dosis de') | traducir }}
-            {{ t.nombre }}
-          </h2>
-          @if (soloPendientes()) {
-            <button class="boton pequeno" (click)="soloPendientes.set(false)">
-              {{ 'Ver todas las dosis' | traducir }}
-            </button>
-          }
-        </div>
-        <div class="filtros">
-          <label>{{ 'Desde' | traducir }}<input type="date" [(ngModel)]="desde" /></label
-          ><label>{{ 'Hasta' | traducir }}<input type="date" [(ngModel)]="hasta" /></label
-          ><button class="boton" (click)="consultarDosis()" [disabled]="ocupado()">
-            {{ 'Consultar' | traducir }}
-          </button>
-        </div>
-        @if (resolviendo()) {
-          <section class="panel bloque" style="margin-bottom: 16px">
-            <h2>
-              {{ (resolviendo()!.resolucion ? 'Corregir dosis' : 'Registrar dosis') | traducir }}
-            </h2>
-            <p>{{ resolviendo()!.fecha_hora_programada | fechaLocalizada: 'medium' }}</p>
-            @if (sinStock()) {
-              <p class="aviso-error">
-                {{
-                  'No hay stock suficiente para registrar esta dosis. Recarga el stock primero.'
-                    | traducir
-                }}
-              </p>
-            }
-            <app-formulario
-              [campos]="camposResolucion"
-              [valores]="valoresResolucion"
-              [ocupado]="ocupado()"
-              (guardar)="guardarDosis($event)"
-              (cancelar)="resolviendo.set(null)"
-            />
-          </section>
-        }
-        @for (d of dosisVisibles(); track d.dosis_clave) {
-          <article class="actividad">
-            <div class="actividad-texto">
-              <strong>{{ d.fecha_hora_programada | fechaLocalizada: 'medium' }}</strong
-              ><small>{{ d.cantidad }} {{ d.unidad }} · {{ d.estado | traducir }}</small>
-              @if (d.resolucion; as res) {
-                @if (res.fecha_hora_real) {
-                  <small
-                    >{{ res.fecha_hora_real | fechaLocalizada: 'medium' }} · {{ res.cantidad_real }}
-                    {{ res.unidad_real }}</small
-                  >
-                } @else if (res.motivo_omision) {
-                  <small>{{ res.motivo_omision }}</small>
-                }
-              }
-            </div>
-            @if (puedeRegistrar()) {
-              @if (esPendienteAccionable(d)) {
-                <div class="pestanas">
-                  <button class="boton pequeno primario" (click)="resolver(d)">
-                    {{ 'Administrar' | traducir }}
+    @if (!resolviendo()) {
+      <div class="lista-tratamientos">
+        @for (t of seleccionado() ? [seleccionado()!] : tratamientosOrdenados(); track t.id) {
+          <section class="panel" [id]="'tratamiento-' + t.id">
+            <div class="titulo-seccion">
+              <div>
+                <span class="insignia">{{ t.estado | traducir }}</span>
+                <h2>{{ t.nombre }}</h2>
+                <small
+                  >{{ t.tipo | traducir }} · {{ 'Versión' | traducir }}
+                  {{ t.version_actual.numero_version }}</small
+                >
+              </div>
+              @if (seleccionado()) {
+                <div class="pestanas acciones-tratamiento-escritorio">
+                  <button type="button" class="boton pequeno" (click)="volverLista()">
+                    ← {{ 'Atrás' | traducir }}
                   </button>
+                  @if (puedeEditar(t) && t.estado === 'en_curso') {
+                    <button class="boton pequeno" (click)="editar(t)">
+                      {{ 'Cambiar pauta' | traducir }}</button
+                    ><button class="boton pequeno" (click)="cerrando.set(t)">
+                      {{ 'Finalizar o cancelar' | traducir }}
+                    </button>
+                  }
                   <button
-                    class="boton pequeno peligro"
-                    [disabled]="ocupado()"
-                    (click)="borrarDosis(d)"
+                    type="button"
+                    class="boton pequeno"
+                    [class.primario]="verFuturos()"
+                    [attr.aria-pressed]="verFuturos()"
+                    (click)="alternarFuturos()"
                   >
-                    {{ 'Borrar' | traducir }}
+                    {{ 'Ver futuros' | traducir }}
+                  </button>
+                  @if (t.dosis_atrasadas_cantidad && puedeRegistrar()) {
+                    <button class="boton primario" (click)="administrarPendientes(t)">
+                      {{ 'Administrar' | traducir }}
+                    </button>
+                  }
+                  <button class="boton" (click)="verTodasDosis()">
+                    {{ 'Ver dosis' | traducir }}
                   </button>
                 </div>
-              } @else if (puedeCorregir(d)) {
-                <button class="boton pequeno" (click)="resolver(d)">
-                  {{ 'Corregir' | traducir }}
+              } @else {
+                <button
+                  type="button"
+                  class="boton pequeno"
+                  style="padding: 8px 10px; min-height: 38px"
+                  [attr.aria-label]="'Editar' | traducir"
+                  (click)="seleccionar(t)"
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
                 </button>
               }
+            </div>
+            <p class="texto-libre">{{ t.version_actual.indicaciones }}</p>
+            @if (t.dosis_atrasadas_cantidad) {
+              <p class="aviso-error">
+                <strong>{{ t.dosis_atrasadas_cantidad }}</strong>
+                {{
+                  (t.dosis_atrasadas_cantidad === 1
+                    ? 'dosis atrasada sin administrar desde'
+                    : 'dosis atrasadas sin administrar desde'
+                  ) | traducir
+                }}
+                {{ t.dosis_atrasadas_desde! | fechaLocalizada: 'medium' }}
+              </p>
             }
-          </article>
+            <p>
+              {{ t.version_actual.tipo_frecuencia | traducir }} · {{ t.version_actual.cantidad }}
+              {{ t.version_actual.unidad }} · {{ t.version_actual.fecha_inicio }} →
+              {{ t.version_actual.fecha_fin || ('Sin fecha de fin' | traducir) }}
+            </p>
+            <details>
+              <summary>{{ 'Historial de pautas' | traducir }}</summary>
+              @for (v of t.versiones; track v.id) {
+                <article class="registro-auditoria">
+                  <strong>{{ 'Versión' | traducir }} {{ v.numero_version }}</strong>
+                  <p>
+                    {{ v.tipo_frecuencia | traducir }} · {{ v.horarios?.join(', ') }} ·
+                    {{ v.intervalo_horas }} · {{ v.dias_semana?.join(', ') }}
+                  </p>
+                  <p>{{ v.indicaciones }}</p>
+                  <small>{{ v.motivo_cambio }}</small>
+                </article>
+              }
+            </details>
+            <app-stock-tratamiento
+              [tratamiento]="t"
+              [ruta]="'mascotas/' + t.mascota_id + '/tratamientos/' + t.id"
+              [editable]="puedeEditar()"
+              [abrir]="stockObjetivo() === t.id"
+              (actualizado)="actualizarStock($event)"
+            />
+          </section>
         } @empty {
-          <p class="vacio">{{ 'No hay dosis en este intervalo.' | traducir }}</p>
+          <p class="panel vacio">{{ 'No hay tratamientos para esta mascota.' | traducir }}</p>
         }
-      </section>
+      </div>
+    }
+    @if (seleccionado(); as t) {
+      @if (resolviendo()) {
+        <section class="panel bloque" style="margin-bottom: 16px">
+          <h2>
+            {{ (resolviendo()!.resolucion ? 'Corregir dosis' : 'Registrar dosis') | traducir }}
+          </h2>
+          <p>{{ resolviendo()!.fecha_hora_programada | fechaLocalizada: 'medium' }}</p>
+          @if (sinStock()) {
+            <p class="aviso-error">
+              {{
+                'No hay stock suficiente para registrar esta dosis. Recarga el stock primero.'
+                  | traducir
+              }}
+            </p>
+          }
+          <app-formulario
+            #dosisForm
+            [campos]="camposResolucion"
+            [valores]="valoresResolucion"
+            [ocupado]="ocupado()"
+            (guardar)="guardarDosis($event)"
+            (cancelar)="resolviendo.set(null)"
+          />
+        </section>
+      } @else {
+        <section class="panel bloque" id="panel-dosis">
+          <div class="titulo-seccion">
+            <h2>
+              {{ (soloPendientes() ? 'Dosis pendientes de' : 'Dosis de') | traducir }}
+              {{ t.nombre }}
+            </h2>
+            <div class="pestanas">
+              <button
+                type="button"
+                class="boton pequeno"
+                [class.primario]="verFuturos()"
+                [attr.aria-pressed]="verFuturos()"
+                (click)="alternarFuturos()"
+              >
+                {{ 'Ver futuros' | traducir }}
+              </button>
+              @if (t.dosis_atrasadas_cantidad && puedeRegistrar()) {
+                <button
+                  type="button"
+                  class="boton pequeno"
+                  [disabled]="ocupado()"
+                  (click)="marcarAtrasadasLeidas(t)"
+                >
+                  {{ 'Marcar atrasadas como leídas' | traducir }}
+                </button>
+              }
+              @if (soloPendientes()) {
+                <button class="boton pequeno" (click)="soloPendientes.set(false)">
+                  {{ 'Ver todas las dosis' | traducir }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="filtros">
+            <label>{{ 'Desde' | traducir }}<input type="date" [(ngModel)]="desde" /></label
+            ><label>{{ 'Hasta' | traducir }}<input type="date" [(ngModel)]="hasta" /></label
+            ><button class="boton" (click)="consultarDosis()" [disabled]="ocupado()">
+              {{ 'Consultar' | traducir }}
+            </button>
+          </div>
+          @for (d of dosisVisibles(); track d.dosis_clave) {
+            <article class="actividad">
+              <div class="actividad-texto">
+                <strong>{{ d.fecha_hora_programada | fechaLocalizada: 'medium' }}</strong
+                ><small
+                  >{{ d.cantidad }} {{ d.unidad }} ·
+                  {{
+                    (d.estado === 'leida' ? 'No administrada (leída)' : d.estado) | traducir
+                  }}</small
+                >
+                @if (d.resolucion; as res) {
+                  @if (res.fecha_hora_real) {
+                    <small
+                      >{{ res.fecha_hora_real | fechaLocalizada: 'medium' }} ·
+                      {{ res.cantidad_real }} {{ res.unidad_real }}</small
+                    >
+                  } @else if (res.motivo_omision) {
+                    <small>{{ res.motivo_omision }}</small>
+                  }
+                }
+              </div>
+              @if (puedeRegistrar()) {
+                @if (esPendienteAccionable(d)) {
+                  <div class="pestanas">
+                    <button class="boton pequeno primario" (click)="resolver(d)">
+                      {{ 'Administrar' | traducir }}
+                    </button>
+                    <button
+                      type="button"
+                      class="boton pequeno"
+                      [disabled]="ocupado()"
+                      (click)="marcarDosisLeida(d)"
+                    >
+                      {{ 'Marcar leído' | traducir }}
+                    </button>
+                    <button
+                      class="boton pequeno peligro"
+                      [disabled]="ocupado()"
+                      (click)="borrarDosis(d)"
+                    >
+                      {{ 'Borrar' | traducir }}
+                    </button>
+                  </div>
+                } @else if (puedeCorregir(d)) {
+                  <button class="boton pequeno" (click)="resolver(d)">
+                    {{ 'Corregir' | traducir }}
+                  </button>
+                }
+              }
+            </article>
+          } @empty {
+            <p class="vacio">{{ 'No hay dosis en este intervalo.' | traducir }}</p>
+          }
+        </section>
+      }
     }
   `,
 })
-export class TratamientosComponent extends PaginaApi implements OnInit {
+export class TratamientosComponent extends PaginaApi implements OnInit, OnDestroy {
   private readonly ruta = inject(ActivatedRoute);
+  private ultimaAccionSeq = 0;
+  constructor() {
+    super();
+    effect(() => {
+      const t = this.seleccionado();
+      this.app.tratamientoActivo.set(
+        t
+          ? {
+              id: t.id,
+              nombre: t.nombre,
+              puedeEditar: this.puedeEditar(t),
+              puedeRegistrar: this.puedeRegistrar(),
+              tieneAtrasadas: Boolean(t.dosis_atrasadas_cantidad),
+              enCurso: t.estado === 'en_curso',
+            }
+          : null,
+      );
+    });
+    effect(() => {
+      const cmd = this.app.accionTratamiento();
+      const t = this.seleccionado();
+      if (!cmd || !t || cmd.seq === this.ultimaAccionSeq) return;
+      this.ultimaAccionSeq = cmd.seq;
+      if (this.editando() || this.cerrando() || this.resolviendo()) {
+        this.accionPendiente = () => this.ejecutarAccionTratamiento(cmd.accion, t);
+        this.confirmarSalida.set(true);
+        return;
+      }
+      this.ejecutarAccionTratamiento(cmd.accion, t);
+    });
+  }
+  private ejecutarAccionTratamiento(
+    accion: 'atras' | 'pauta' | 'cerrar' | 'administrar' | 'dosis',
+    t: Tratamiento,
+  ) {
+    if (accion === 'atras') this.volverLista();
+    else if (accion === 'pauta') this.editar(t);
+    else if (accion === 'cerrar') this.cerrando.set(t);
+    else if (accion === 'administrar') this.administrarPendientes(t);
+    else if (accion === 'dosis') this.verTodasDosis();
+  }
+  puedeSalir(): Promise<boolean> {
+    if (!this.editando() && !this.cerrando() && !this.resolviendo()) {
+      return Promise.resolve(true);
+    }
+    this.confirmarSalida.set(true);
+    return new Promise<boolean>((resolve) => {
+      this.resolverSalida = resolve;
+    });
+  }
+  guardarYSalir() {
+    const form = this.editando()
+      ? this.formularioPauta()
+      : this.cerrando()
+        ? this.formularioCierre()
+        : this.formularioDosis();
+    this.esperandoGuardado = true;
+    if (!form?.enviar()) {
+      this.esperandoGuardado = false;
+      this.confirmarSalida.set(false);
+      this.resolverSalida?.(false);
+      this.resolverSalida = null;
+      this.accionPendiente = null;
+    }
+  }
+  descartarYSalir() {
+    this.confirmarSalida.set(false);
+    this.editando.set(false);
+    this.cerrando.set(null);
+    this.resolviendo.set(null);
+    this.resolverSalida?.(true);
+    this.resolverSalida = null;
+    const accion = this.accionPendiente;
+    this.accionPendiente = null;
+    accion?.();
+  }
+  seguirEditando() {
+    this.confirmarSalida.set(false);
+    this.resolverSalida?.(false);
+    this.resolverSalida = null;
+    this.accionPendiente = null;
+  }
+  private completarSalidaSiPendiente() {
+    if (!this.esperandoGuardado) return;
+    this.esperandoGuardado = false;
+    this.confirmarSalida.set(false);
+    const accion = this.accionPendiente;
+    this.accionPendiente = null;
+    const resolve = this.resolverSalida;
+    this.resolverSalida = null;
+    if (this.error()) {
+      resolve?.(false);
+      return;
+    }
+    resolve?.(true);
+    accion?.();
+  }
+  ngOnDestroy() {
+    this.app.tratamientoActivo.set(null);
+  }
+  volverLista() {
+    this.seleccionado.set(null);
+    this.editando.set(false);
+    this.cerrando.set(null);
+    this.resolviendo.set(null);
+    this.app.tratamientoActivo.set(null);
+  }
+  verTodasDosis() {
+    this.soloPendientes.set(false);
+    setTimeout(() =>
+      document.getElementById('panel-dosis')?.scrollIntoView({ behavior: 'smooth' }),
+    );
+  }
   readonly tratamientos = signal<Tratamiento[]>([]);
   readonly tratamientosOrdenados = computed(() =>
     [...this.tratamientos()].sort(
@@ -264,6 +497,7 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
   });
   readonly dosis = signal<Dosis[]>([]);
   readonly soloPendientes = signal(false);
+  readonly verFuturos = signal(false);
   readonly ultimaAtrasadaCuidado = computed(() => {
     if (this.seleccionado()?.tipo !== 'cuidado') return null;
     const atrasadas = this.dosis().filter(
@@ -272,7 +506,10 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
     return atrasadas.at(-1)?.dosis_clave ?? null;
   });
   readonly dosisVisibles = computed(() => {
-    const lista = this.dosis();
+    const hoy = fechaLocal();
+    const lista = this.verFuturos()
+      ? this.dosis()
+      : this.dosis().filter((d) => d.fecha_hora_programada.slice(0, 10) <= hoy);
     if (!this.soloPendientes()) return lista;
     return lista.filter((d) => this.esPendienteAccionable(d));
   });
@@ -285,6 +522,10 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
     return true;
   }
   readonly editando = signal(false);
+  readonly confirmarSalida = signal(false);
+  private resolverSalida: ((ok: boolean) => void) | null = null;
+  private accionPendiente: (() => void) | null = null;
+  private esperandoGuardado = false;
   readonly cerrando = signal<Tratamiento | null>(null);
   readonly resolviendo = signal<Dosis | null>(null);
   readonly editado = signal<Tratamiento | null>(null);
@@ -292,6 +533,8 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
   readonly catalogo: AltaCatalogo = { tipo: 'medicamentos' };
   readonly stockObjetivo = signal(0);
   private readonly formularioPauta = viewChild<FormularioCamposComponent>('pauta');
+  private readonly formularioCierre = viewChild<FormularioCamposComponent>('cierre');
+  private readonly formularioDosis = viewChild<FormularioCamposComponent>('dosisForm');
   readonly campos = computed(() =>
     camposTratamiento(Boolean(this.editado()), this.app.medicamentos()),
   );
@@ -299,7 +542,7 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
   camposResolucion: Campo[] = [];
   valoresResolucion: DatosFormulario = {};
   desde = fechaLocal();
-  hasta = fechaLocal(new Date(Date.now() + 7 * 86400000));
+  hasta = fechaLocal();
   readonly valoresCierre: DatosFormulario = { estado: 'finalizado' };
   readonly camposCierre: Campo[] = [
     {
@@ -435,6 +678,7 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
       this.seleccionado.set(t);
       if (!editado && t.medicamento_id) this.stockObjetivo.set(t.id);
       await this.cargarDosis();
+      this.completarSalidaSiPendiente();
     }, 'Tratamiento guardado.');
   }
   seleccionar(t: Tratamiento, pendientes = false) {
@@ -452,6 +696,58 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
     setTimeout(() =>
       document.getElementById('panel-dosis')?.scrollIntoView({ behavior: 'smooth' }),
     );
+  }
+  alternarFuturos() {
+    const nuevo = !this.verFuturos();
+    this.verFuturos.set(nuevo);
+    const hoy = fechaLocal();
+    if (nuevo && this.hasta <= hoy) {
+      this.hasta = fechaLocal(new Date(Date.now() + 7 * 86400000));
+      this.consultarDosis();
+    } else if (!nuevo && this.hasta > hoy) {
+      this.hasta = hoy;
+      this.consultarDosis();
+    }
+  }
+  marcarDosisLeida(d: Dosis) {
+    void this.ejecutar(async () => {
+      await this.api.enviar(
+        'POST',
+        `mascotas/${this.app.mascotaSeleccionada()}/tratamientos/${d.tratamiento_id}/dosis`,
+        {
+          estado: 'leida',
+          motivo_omision: 'No administrada (leída)',
+          version_tratamiento_id: d.version_tratamiento_id,
+          fecha_hora_programada: d.fecha_hora_programada,
+        },
+      );
+      await Promise.all([this.cargar(), this.cargarDosis()]);
+    }, 'Marcado como leído.');
+  }
+  marcarAtrasadasLeidas(t: Tratamiento) {
+    void this.ejecutar(async () => {
+      const desde =
+        t.dosis_atrasadas_desde?.slice(0, 10) ?? fechaLocal(new Date(Date.now() - 365 * 86400000));
+      const hasta = fechaLocal();
+      const lista = await this.api.get<Dosis[]>(
+        `mascotas/${this.app.mascotaSeleccionada()}/tratamientos/${t.id}/dosis?desde=${desde}&hasta=${hasta}`,
+      );
+      let atrasadas = lista.filter((d) => d.estado === 'atrasada' && !d.resolucion && !d.cancelado);
+      if (t.tipo === 'cuidado') atrasadas = atrasadas.slice(-1);
+      for (const d of atrasadas) {
+        await this.api.enviar(
+          'POST',
+          `mascotas/${this.app.mascotaSeleccionada()}/tratamientos/${t.id}/dosis`,
+          {
+            estado: 'leida',
+            motivo_omision: 'No administrada (leída)',
+            version_tratamiento_id: d.version_tratamiento_id,
+            fecha_hora_programada: d.fecha_hora_programada,
+          },
+        );
+      }
+      await Promise.all([this.cargar(), this.cargarDosis()]);
+    }, 'Dosis atrasadas marcadas como leídas.');
   }
   borrarDosis(d: Dosis) {
     void this.ejecutar(async () => {
@@ -489,6 +785,7 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
       this.cerrando.set(null);
       await this.cargar();
       if (this.seleccionado()) await this.cargarDosis();
+      this.completarSalidaSiPendiente();
     }, 'Tratamiento cerrado.');
   }
   puedeCorregir(d: Dosis) {
@@ -544,6 +841,7 @@ export class TratamientosComponent extends PaginaApi implements OnInit {
       );
       this.resolviendo.set(null);
       await Promise.all([this.cargar(), this.cargarDosis()]);
+      this.completarSalidaSiPendiente();
     }, 'Dosis registrada.');
   }
 }

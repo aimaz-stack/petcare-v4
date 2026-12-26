@@ -97,19 +97,43 @@ import { FichaFormularioComponent } from './ficha-formulario.component';
               } @else {
                 <span aria-hidden="true">🐾</span>
               }
+              @if (m.permiso === 'propietario') {
+                <button
+                  type="button"
+                  class="boton pequeno"
+                  style="
+                    position: absolute;
+                    bottom: 10px;
+                    right: 10px;
+                    z-index: 2;
+                    padding: 7px 9px;
+                    min-height: 34px;
+                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+                  "
+                  [attr.aria-label]="'Editar' | traducir"
+                  [attr.aria-expanded]="menuEdicion()"
+                  (click)="menuEdicion.set(!menuEdicion())"
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+              }
             </div>
             @if (m.permiso === 'propietario') {
-              <div
-                style="
-                  display: flex;
-                  flex-wrap: wrap;
-                  align-items: center;
-                  justify-content: space-between;
-                  gap: 9px;
-                  margin-bottom: 14px;
-                "
-              >
-                <div class="pestanas">
+              @if (menuEdicion()) {
+                <div class="pestanas" style="margin-bottom: 14px; justify-content: flex-end">
                   <label class="boton cargar-foto"
                     >{{ 'Cambiar fotografía' | traducir
                     }}<input
@@ -123,17 +147,20 @@ import { FichaFormularioComponent } from './ficha-formulario.component';
                       {{ 'Quitar fotografía' | traducir }}
                     </button>
                   }
-                </div>
-                <div class="pestanas">
-                  <button class="boton" (click)="editar()">{{ 'Editar ficha' | traducir }}</button>
-                  <button class="boton peligro" (click)="confirmarBorrado.set(true)">
+                  <button class="boton" (click)="menuEdicion.set(false); editar()">
+                    {{ 'Editar ficha' | traducir }}
+                  </button>
+                  <button
+                    class="boton peligro"
+                    (click)="menuEdicion.set(false); confirmarBorrado.set(true)"
+                  >
                     {{
                       (m.numero_propietarios > 1 ? 'Eliminar de mi cuenta' : 'Eliminar mascota')
                         | traducir
                     }}
                   </button>
                 </div>
-              </div>
+              }
             } @else if (m.permiso === 'ayudante') {
               <div style="display: flex; justify-content: flex-end; margin-bottom: 14px">
                 <button class="boton peligro" (click)="confirmarAbandono.set(true)">
@@ -205,6 +232,7 @@ export class DetalleMascotaComponent extends PaginaApi implements OnInit {
   private readonly destruccion = inject(DestroyRef);
   readonly mascota = signal<MascotaApi | null>(null);
   readonly editando = signal(false);
+  readonly menuEdicion = signal(false);
   readonly confirmarBorrado = signal(false);
   readonly confirmarAbandono = signal(false);
   readonly auditoria = signal<Auditoria[]>([]);
@@ -237,6 +265,7 @@ export class DetalleMascotaComponent extends PaginaApi implements OnInit {
       const id = params.get('id');
       if (!id || !this.app.conectado()) return;
       this.editando.set(false);
+      this.menuEdicion.set(false);
       this.confirmarBorrado.set(false);
       this.confirmarAbandono.set(false);
       this.auditoria.set([]);
@@ -274,10 +303,13 @@ export class DetalleMascotaComponent extends PaginaApi implements OnInit {
       );
       await this.app.recargarMascotas();
       this.editando.set(false);
+      this.menuEdicion.set(false);
     }, 'Cambios guardados.');
   }
   foto(evento: Event) {
-    const archivo = (evento.target as HTMLInputElement).files?.[0];
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
     if (!archivo) return;
     void this.ejecutar(async () => {
       if (archivo.size > 5 * 1024 * 1024) {
@@ -286,13 +318,15 @@ export class DetalleMascotaComponent extends PaginaApi implements OnInit {
       }
       const datos = new FormData();
       datos.append('fotografia', archivo);
-      this.mascota.set(
-        await this.api.enviar<MascotaApi>(
-          'POST',
-          `mascotas/${this.mascota()!.id}/fotografia`,
-          datos,
-        ),
+      const actualizada = await this.api.enviar<MascotaApi>(
+        'POST',
+        `mascotas/${this.mascota()!.id}/fotografia`,
+        datos,
       );
+      const fotoUrl = actualizada.foto_url
+        ? `${actualizada.foto_url}${actualizada.foto_url.includes('?') ? '&' : '?'}v=${Date.now()}`
+        : null;
+      this.mascota.set({ ...actualizada, foto_url: fotoUrl });
       await this.app.recargarMascotas();
     });
   }

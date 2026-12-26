@@ -1,9 +1,20 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest } from 'rxjs';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EstadoPaginaComponent } from '../../shared/components/estado-pagina.component';
+import { FilaGrafico, GraficoComponent } from '../../shared/components/grafico.component';
 import { PaginaApi } from '../../shared/components/pagina-api';
 import { NavegacionMascotaComponent } from '../../shared/components/navegacion-mascota.component';
 import {
@@ -23,6 +34,7 @@ const prioridad: Record<string, number> = { grave: 3, moderada: 2, leve: 1 };
 @Component({
   imports: [
     EstadoPaginaComponent,
+    GraficoComponent,
     NavegacionMascotaComponent,
     RouterLink,
     FechaLocalizadaPipe,
@@ -39,6 +51,18 @@ const prioridad: Record<string, number> = { grave: 3, moderada: 2, leve: 1 };
     .aviso-urgencia p {
       color: inherit;
       margin: 0;
+    }
+    .texto-emergencia-rojo {
+      color: var(--color-emergencia, #c0392b);
+    }
+    .dosis-atrasada-emergencia {
+      color: var(--color-emergencia, #c0392b);
+      font-weight: 700;
+    }
+    @media (max-width: 767px) {
+      .acciones-emergencia-escritorio {
+        display: none;
+      }
     }
     .identificacion {
       margin-bottom: 18px;
@@ -87,15 +111,63 @@ const prioridad: Record<string, number> = { grave: 3, moderada: 2, leve: 1 };
     }
   `,
 })
-export class EmergenciaComponent extends PaginaApi implements OnInit {
+export class EmergenciaComponent extends PaginaApi implements OnInit, OnDestroy {
   private readonly ruta = inject(ActivatedRoute);
   private readonly destruccion = inject(DestroyRef);
+  private readonly location = inject(Location);
+  private ultimaAccionSeq = 0;
   readonly refugio = Boolean(this.ruta.snapshot.data['refugio']);
   private readonly animalRefugio = signal<MascotaApi | null>(null);
   readonly mascota = computed(() => (this.refugio ? this.animalRefugio() : this.app.mascota()));
+  constructor() {
+    super();
+    effect(() => {
+      const m = this.mascota();
+      this.app.emergenciaActiva.set(
+        m
+          ? {
+              mascotaId: m.id,
+              refugio: this.refugio,
+              presentacion: this.presentacion(),
+            }
+          : null,
+      );
+    });
+    effect(() => {
+      const cmd = this.app.accionEmergencia();
+      const actual = this.mascota();
+      if (!cmd || cmd.seq === this.ultimaAccionSeq) return;
+      this.ultimaAccionSeq = cmd.seq;
+      if (cmd.accion === 'atras') {
+        if (window.history.length > 1) {
+          this.location.back();
+        } else {
+          void this.router.navigate(
+            this.refugio ? ['/refugio'] : actual ? ['/mascotas', actual.id] : ['/mascotas'],
+          );
+        }
+      } else if (cmd.accion === 'ficha' && actual) {
+        void this.router.navigate(
+          this.refugio ? ['/refugio'] : ['/mascotas', actual.id],
+          this.refugio ? { queryParams: { animal: actual.id } } : undefined,
+        );
+      } else if (cmd.accion === 'presentacion' && actual) {
+        void this.router.navigate(['/mascotas', actual.id, 'emergencia']);
+      } else if (cmd.accion === 'imprimir') {
+        this.imprimir();
+      }
+    });
+  }
+  ngOnDestroy() {
+    this.app.emergenciaActiva.set(null);
+  }
   readonly mascotaConsultada = signal(0);
   readonly historial = signal<Datos<RegistroSanitario>>(null);
   readonly tratamientos = signal<Datos<Tratamiento>>(null);
+  readonly tieneTratamientos = computed(() => {
+    const t = this.tratamientos();
+    return Array.isArray(t) && t.length > 0;
+  });
   readonly contactos = signal<Datos<ContactoEmergencia>>(null);
   readonly presentacion = signal(false);
   readonly falloParcial = computed(
@@ -113,6 +185,20 @@ export class EmergenciaComponent extends PaginaApi implements OnInit {
       : [];
   });
   readonly ultimaConsulta = computed(() => this.ultimoRegistro('consultas'));
+  readonly pesos = computed(() => {
+    const registros = this.historial();
+    return Array.isArray(registros)
+      ? registros
+          .filter((r) => r.clase === 'pesos')
+          .sort((a, b) => (a.fecha ?? '').localeCompare(b.fecha ?? '') || a.id - b.id)
+      : [];
+  });
+  readonly graficoPesos = computed<FilaGrafico[]>(() =>
+    this.pesos().map((r) => ({
+      etiqueta: r.fecha || '',
+      valores: [Number(r['peso_kg'] ?? parseFloat(r.titulo)) || 0],
+    })),
+  );
   readonly vacunasRecientes = computed(() => this.ultimosPorProducto('vacunas'));
   readonly desparasitacionesRecientes = computed(() =>
     this.ultimosPorProducto('desparasitaciones'),

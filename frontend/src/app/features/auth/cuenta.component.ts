@@ -1,4 +1,5 @@
 import { Component, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   Campo,
   FormularioCamposComponent,
@@ -9,7 +10,7 @@ import { DatosFormulario, formularioDe, Usuario } from '../../shared/models/api'
 import { TraducirPipe } from '../../shared/pipes/traducir.pipe';
 
 @Component({
-  imports: [FormularioCamposComponent, EstadoPaginaComponent, TraducirPipe],
+  imports: [RouterLink, FormularioCamposComponent, EstadoPaginaComponent, TraducirPipe],
   template: `
     <div class="titulo-pagina">
       <div>
@@ -60,6 +61,17 @@ import { TraducirPipe } from '../../shared/pipes/traducir.pipe';
         (guardar)="guardar($event)"
         (cancelar)="seleccionar('perfil')"
       />
+    </section>
+    <section class="panel bloque">
+      <h2>{{ 'Más opciones' | traducir }}</h2>
+      <div class="pestanas">
+        @if (app.espacio() === 'personal') {
+          <a class="boton" routerLink="/mascotas/estadisticas">{{
+            'Dashboard de mascotas' | traducir
+          }}</a>
+        }
+        <a class="boton" routerLink="/ayuda">{{ 'Ayuda' | traducir }}</a>
+      </div>
     </section>
     <section class="panel bloque">
       <h2>{{ 'Sesión actual' | traducir }}</h2>

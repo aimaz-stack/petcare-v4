@@ -1,5 +1,5 @@
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Location } from '@angular/common';
+import { Component, inject } from '@angular/core';
 import { EstadoPaginaComponent } from '../../shared/components/estado-pagina.component';
 import { PaginaApi } from '../../shared/components/pagina-api';
 import { DatosFormulario, MascotaApi } from '../../shared/models/api';
@@ -7,9 +7,11 @@ import { TraducirPipe } from '../../shared/pipes/traducir.pipe';
 import { normalizarMascota } from './campos-mascota';
 import { FichaFormularioComponent } from './ficha-formulario.component';
 @Component({
-  imports: [RouterLink, FichaFormularioComponent, EstadoPaginaComponent, TraducirPipe],
+  imports: [FichaFormularioComponent, EstadoPaginaComponent, TraducirPipe],
   template: `
-    <a class="volver" routerLink="/mascotas">{{ '← Mis mascotas' | traducir }}</a>
+    <button type="button" class="boton pequeno" style="margin-bottom: 12px" (click)="volver()">
+      ← {{ 'Atrás' | traducir }}
+    </button>
     <div class="titulo-pagina">
       <div>
         <h1>{{ 'Presenta a tu mascota' | traducir }}</h1>
@@ -25,17 +27,22 @@ import { FichaFormularioComponent } from './ficha-formulario.component';
         [ocupado]="ocupado()"
         etiquetaGuardar="Añadir mascota"
         (guardar)="guardar($event)"
-        (cancelar)="router.navigate(['/mascotas'])"
+        (cancelar)="volver()"
       />
     </section>
   `,
 })
 export class FormularioMascotaComponent extends PaginaApi {
+  private readonly location = inject(Location);
   valores: DatosFormulario = {
     precision_nacimiento: 'desconocida',
     esterilizacion: 'desconocido',
     sexo: 'desconocido',
   };
+  volver() {
+    if (window.history.length > 1) this.location.back();
+    else void this.router.navigate(['/mascotas']);
+  }
   guardar(d: DatosFormulario) {
     void this.ejecutar(async () => {
       const m = await this.api.enviar<MascotaApi>('POST', 'mascotas', normalizarMascota(d));

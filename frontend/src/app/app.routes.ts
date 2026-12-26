@@ -91,6 +91,10 @@ export const routes: Routes = [
           {
             path: 'historial',
             title: 'Historial · PetCare',
+            canDeactivate: [
+              (comp: { puedeSalir?: () => Promise<boolean> | boolean }) =>
+                comp.puedeSalir ? comp.puedeSalir() : true,
+            ],
             loadComponent: () =>
               import('./features/veterinary-history/historial.component').then(
                 (m) => m.HistorialComponent,
@@ -99,6 +103,10 @@ export const routes: Routes = [
           {
             path: 'tratamientos',
             title: 'Tratamientos · PetCare',
+            canDeactivate: [
+              (comp: { puedeSalir?: () => Promise<boolean> | boolean }) =>
+                comp.puedeSalir ? comp.puedeSalir() : true,
+            ],
             loadComponent: () =>
               import('./features/treatments/tratamientos.component').then(
                 (m) => m.TratamientosComponent,

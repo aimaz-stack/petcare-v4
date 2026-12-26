@@ -1,6 +1,15 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Location } from '@angular/common';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormsModule } from '@angular/forms';
 import {
   Campo,
   FormularioCamposComponent,
@@ -20,7 +29,6 @@ import { camposHistorial, tiposHistorial } from './campos-historial';
 import { puedeCuidar } from '../../shared/models/permisos';
 @Component({
   imports: [
-    FormsModule,
     FormularioCamposComponent,
     EstadoPaginaComponent,
     GraficoComponent,
@@ -28,41 +36,65 @@ import { puedeCuidar } from '../../shared/models/permisos';
     TraducirPipe,
   ],
   styles: `
-    .tabla-pesos {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 12px;
+    .selector-nuevo-registro {
+      position: fixed;
+      right: 16px;
+      bottom: calc(76px + env(safe-area-inset-bottom));
+      z-index: 45;
     }
-    .tabla-pesos tr {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 10px;
+    .fab-anadir {
+      width: 54px;
+      height: 54px;
+      min-height: 54px;
+      padding: 0;
+      border-radius: 999px;
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 22px rgba(25, 42, 35, 0.24);
     }
-    .tabla-pesos td {
+    .menu-nuevo-registro {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      right: 0;
+      min-width: 210px;
+      z-index: 46;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
       gap: 4px;
-      padding: 12px 14px;
+      padding: 6px;
+      background: var(--fondo-panel, #fff);
       border: 1px solid var(--borde, #dce4dc);
       border-radius: 10px;
-      background: var(--fondo-suave, #f6f8f6);
+      box-shadow: 0 10px 26px rgba(25, 42, 35, 0.14);
     }
-    .peso-valor {
-      font-size: 22px;
-      font-weight: 700;
-      line-height: 1.15;
-      color: var(--verde, #285b4d);
+    .menu-nuevo-registro button {
+      width: 100%;
+      justify-content: flex-start;
+      border: 0;
     }
-    .peso-fecha {
-      font-size: 12px;
-      color: var(--muted, #586b60);
+    .acciones-compactas summary {
+      list-style: none;
     }
-    .peso-acciones {
+    .acciones-compactas-lista {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
       margin-top: 6px;
+    }
+    @media (min-width: 768px) {
+      .selector-nuevo-registro {
+        right: 24px;
+        bottom: 24px;
+      }
+    }
+    @media (max-width: 767px) {
+      .filtros-historial {
+        display: none;
+      }
     }
   `,
   template: `
@@ -76,34 +108,91 @@ import { puedeCuidar } from '../../shared/models/permisos';
     <div class="titulo-pagina">
       <div>
         <h1>{{ 'Historial veterinario' | traducir }}</h1>
-        <p>
-          {{
-            'Consultas, vacunas, desparasitaciones, alergias, peso y archivos en una misma historia.'
-              | traducir
-          }}
-        </p>
       </div>
     </div>
     <app-estado [error]="error()" [aviso]="aviso()" [ocupado]="ocupado()" />
-    @if (app.mascota()) {
-      <div class="filtros">
-        <label
-          >{{ 'Tipo de registro' | traducir
-          }}<select [ngModel]="filtro()" (ngModelChange)="filtro.set($event)">
-            <option value="">{{ 'Todos' | traducir }}</option>
-            @for (t of tipos; track t.valor) {
-              <option [value]="t.valor">{{ t.etiqueta | traducir }}</option>
-            }
-          </select></label
-        >
-        @if (puedeEditar()) {
-          <div class="pestanas">
-            @for (t of tipos; track t.valor) {
-              <button class="boton" (click)="nuevo(t.valor)">+ {{ t.etiqueta | traducir }}</button>
-            }
-          </div>
-        }
+    @if (confirmarSalida()) {
+      <section class="panel confirmacion" role="alertdialog" aria-modal="false">
+        <h2>{{ 'Tienes cambios sin guardar' | traducir }}</h2>
+        <p>{{ '¿Quieres guardar lo que has escrito o cancelar la edición?' | traducir }}</p>
+        <div class="pestanas">
+          <button
+            type="button"
+            class="boton primario"
+            [disabled]="ocupado()"
+            (click)="guardarYSalir()"
+          >
+            {{ 'Guardar' | traducir }}
+          </button>
+          <button
+            type="button"
+            class="boton peligro"
+            [disabled]="ocupado()"
+            (click)="descartarYSalir()"
+          >
+            {{ 'Descartar' | traducir }}
+          </button>
+          <button type="button" class="boton" [disabled]="ocupado()" (click)="seguirEditando()">
+            {{ 'Seguir editando' | traducir }}
+          </button>
+        </div>
+      </section>
+    }
+    @if (app.mascota() && !editando() && !borrando()) {
+      <div
+        class="filtros filtros-historial"
+        style="justify-content: space-between; align-items: center"
+      >
+        <div class="pestanas" role="group" [attr.aria-label]="'Tipo de registro' | traducir">
+          <button
+            type="button"
+            class="boton pequeno"
+            [attr.aria-pressed]="filtro() === ''"
+            [class.primario]="filtro() === ''"
+            (click)="filtro.set('')"
+          >
+            {{ 'Todos' | traducir }}
+          </button>
+          @for (t of tipos; track t.valor) {
+            <button
+              type="button"
+              class="boton pequeno"
+              [attr.aria-pressed]="filtro() === t.valor"
+              [class.primario]="filtro() === t.valor"
+              (click)="filtro.set(t.valor)"
+            >
+              {{ t.etiqueta | traducir }}
+            </button>
+          }
+        </div>
       </div>
+      @if (puedeEditar()) {
+        <div class="selector-nuevo-registro">
+          @if (selectorNuevo() && !filtro()) {
+            <div class="menu-nuevo-registro" role="menu">
+              @for (t of tipos; track t.valor) {
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="boton"
+                  (click)="selectorNuevo.set(false); nuevo(t.valor)"
+                >
+                  {{ t.etiqueta | traducir }}
+                </button>
+              }
+            </div>
+          }
+          <button
+            type="button"
+            class="boton primario fab-anadir"
+            [attr.aria-label]="'Nuevo registro' | traducir"
+            [attr.aria-expanded]="!filtro() && selectorNuevo()"
+            (click)="alPulsarAnadir()"
+          >
+            <span aria-hidden="true">{{ !filtro() && selectorNuevo() ? '×' : '+' }}</span>
+          </button>
+        </div>
+      }
     }
     @if (editando()) {
       <section class="panel bloque" id="formulario-historial">
@@ -116,14 +205,28 @@ import { puedeCuidar } from '../../shared/models/permisos';
                 : 'Nuevo registro'
             ) | traducir
           }}
+          · {{ etiqueta(tipo) | traducir }}
         </h2>
         <app-formulario
+          #formHistorial
           [campos]="campos"
           [valores]="valores"
           [ocupado]="ocupado()"
           (guardar)="guardar($event)"
-          (cancelar)="editando.set(false)"
+          (cancelar)="editando.set(false); registroEditando.set(null)"
         />
+        @if (registroEditando(); as reg) {
+          <div class="pestanas" style="margin-top: 12px; justify-content: flex-end">
+            <button
+              type="button"
+              class="boton peligro"
+              [disabled]="ocupado()"
+              (click)="editando.set(false); registroEditando.set(null); borrando.set(reg)"
+            >
+              {{ 'Eliminar' | traducir }}
+            </button>
+          </div>
+        }
       </section>
     }
     @if (borrando()) {
@@ -131,6 +234,7 @@ import { puedeCuidar } from '../../shared/models/permisos';
         <h2>{{ 'Eliminar registro' | traducir }}</h2>
         <p>{{ 'El registro se ocultará y la corrección quedará auditada.' | traducir }}</p>
         <app-formulario
+          #formBorrado
           [campos]="campoMotivo"
           [valores]="motivoVacio"
           [ocupado]="ocupado()"
@@ -140,94 +244,192 @@ import { puedeCuidar } from '../../shared/models/permisos';
         />
       </section>
     }
-    @if (pesos().length && (!filtro() || filtro() === 'pesos')) {
-      <section class="panel bloque">
-        <h2>{{ 'Histórico de pesos' | traducir }}</h2>
-        <table class="tabla-pesos">
-          <tbody>
-            <tr>
-              @for (r of pesos(); track r.id) {
-                <td>
-                  <strong class="peso-valor">{{ r.titulo }}</strong>
-                  <span class="peso-fecha">{{ r.fecha || ('Sin fecha' | traducir) }}</span>
-                  @if (r.puede_editar) {
-                    <div class="peso-acciones">
-                      <button class="boton pequeno" (click)="editar(r)">
-                        {{ 'Corregir' | traducir }}
-                      </button>
-                      <button class="boton pequeno peligro" (click)="borrando.set(r)">
-                        {{ 'Eliminar' | traducir }}
-                      </button>
-                    </div>
-                  }
-                </td>
-              }
-            </tr>
-          </tbody>
-        </table>
-        <div style="margin-top: 20px">
+    @if (!editando() && !borrando()) {
+      @if (pesos().length && (!filtro() || filtro() === 'pesos')) {
+        <section class="panel bloque">
+          <h2>{{ 'Histórico de pesos' | traducir }}</h2>
           <app-grafico
             titulo="Evolución del peso (kg)"
             tipo="linea"
+            etiquetaDatos="Ver historial de peso"
+            [destacado]="
+              pesos().length ? ('Peso actual' | traducir) + ': ' + pesos().at(-1)!.titulo : ''
+            "
             [filas]="graficoPesos()"
             [series]="['Peso (kg)']"
+            [editable]="puedeEditar()"
+            (editarFila)="editar(pesos()[$event])"
+            (eliminarFila)="borrando.set(pesos()[$event])"
           />
-        </div>
-      </section>
-    }
-    @if (filtro() !== 'pesos' || !pesos().length) {
-      <section class="panel bloque">
-        @for (r of filtrados(); track r.clase + ':' + r.id) {
-          <article class="registro-historial">
-            <div class="titulo-seccion">
-              <div>
-                <span class="insignia">{{ etiqueta(r.clase) | traducir }}</span>
-                <h2>{{ r.titulo }}</h2>
-                <small>{{ r.fecha || ('Sin fecha' | traducir) }} · {{ r.autor }}</small>
-              </div>
-              <div class="pestanas">
-                @if (r.puede_editar) {
-                  <button class="boton pequeno" (click)="editar(r)">
-                    {{ 'Corregir' | traducir }}</button
-                  ><button class="boton pequeno peligro" (click)="borrando.set(r)">
-                    {{ 'Eliminar' | traducir }}
-                  </button>
-                }
-                @if (puedeSiguiente(r)) {
-                  <button class="boton pequeno" (click)="siguiente(r)">
-                    {{ 'Registrar administración' | traducir }}
-                  </button>
-                }
-              </div>
-            </div>
-            <dl class="ficha">
-              @for (c of detalles(r); track c.clave) {
+        </section>
+      }
+      @if (filtro() !== 'pesos' || !pesos().length) {
+        <section class="panel bloque">
+          @for (r of filtrados(); track r.clase + ':' + r.id) {
+            <article
+              class="registro-historial"
+              [class]="'registro-historial tarjeta-sem-' + semantica(r.clase)"
+            >
+              <div class="titulo-seccion">
                 <div>
-                  <dt>{{ c.etiqueta | traducir }}</dt>
-                  <dd class="texto-libre">
-                    @if (c.tipo === 'archivo') {
-                      <a [href]="r['archivo_url']" [download]="r['archivo_nombre']"
-                        >📎 {{ r['archivo_nombre'] }}</a
-                      >
-                    } @else {
-                      {{ valor(r, c.clave) }}
-                    }
-                  </dd>
+                  <span class="insignia" [class]="'insignia sem-' + semantica(r.clase)">{{
+                    etiqueta(r.clase) | traducir
+                  }}</span>
+                  <h2>{{ r.titulo }}</h2>
+                  <small>{{ r.fecha || ('Sin fecha' | traducir) }} · {{ r.autor }}</small>
                 </div>
-              }
-            </dl>
-          </article>
-        } @empty {
-          <p class="vacio">{{ 'No hay registros para este filtro.' | traducir }}</p>
-        }
-      </section>
+                <div class="pestanas">
+                  @if (r.puede_editar) {
+                    <button
+                      type="button"
+                      class="boton pequeno"
+                      style="padding: 8px 10px; min-height: 38px"
+                      [attr.aria-label]="'Editar' | traducir"
+                      (click)="editar(r)"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                      </svg>
+                    </button>
+                  }
+                  @if (puedeSiguiente(r)) {
+                    <button class="boton pequeno" (click)="siguiente(r)">
+                      {{ 'Registrar administración' | traducir }}
+                    </button>
+                  }
+                </div>
+              </div>
+              <dl class="ficha">
+                @for (c of detalles(r); track c.clave) {
+                  <div>
+                    <dt>{{ c.etiqueta | traducir }}</dt>
+                    <dd class="texto-libre">
+                      @if (c.tipo === 'archivo') {
+                        <a [href]="r['archivo_url']" [download]="r['archivo_nombre']"
+                          >📎 {{ r['archivo_nombre'] }}</a
+                        >
+                      } @else {
+                        {{ valor(r, c.clave) }}
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </article>
+          } @empty {
+            <p class="vacio">{{ 'No hay registros para este filtro.' | traducir }}</p>
+          }
+        </section>
+      }
     }
   `,
 })
-export class HistorialComponent extends PaginaApi implements OnInit {
+export class HistorialComponent extends PaginaApi implements OnInit, OnDestroy {
   private readonly ruta = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private ultimaAccionSeq = 0;
   readonly registros = signal<RegistroSanitario[]>([]);
-  readonly filtro = signal('');
+  readonly filtro = this.app.filtroHistorial;
+  readonly confirmarSalida = signal(false);
+  private resolverSalida: ((ok: boolean) => void) | null = null;
+  private accionPendiente: (() => void) | null = null;
+  private esperandoGuardado = false;
+  private readonly formHistorial = viewChild<FormularioCamposComponent>('formHistorial');
+  private readonly formBorrado = viewChild<FormularioCamposComponent>('formBorrado');
+  constructor() {
+    super();
+    effect(() => {
+      this.app.historialEditando.set(this.editando() || this.borrando() !== null);
+    });
+    effect(() => {
+      const cmd = this.app.accionHistorial();
+      if (!cmd || cmd.seq === this.ultimaAccionSeq) return;
+      this.ultimaAccionSeq = cmd.seq;
+      if (!this.editando() && !this.borrando()) return;
+      this.accionPendiente = () => {
+        if (cmd.accion === 'filtro') {
+          this.filtro.set(cmd.filtro ?? '');
+        } else {
+          this.app.filtroHistorial.set('');
+          if (window.history.length > 1) {
+            this.location.back();
+          } else {
+            const id = this.app.mascotaSeleccionada();
+            void this.router.navigate(id > 0 ? ['/mascotas', id] : ['/mascotas']);
+          }
+        }
+      };
+      this.confirmarSalida.set(true);
+      setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    });
+  }
+  ngOnDestroy() {
+    this.app.historialEditando.set(false);
+  }
+  puedeSalir(): Promise<boolean> {
+    if (!this.editando() && !this.borrando()) {
+      return Promise.resolve(true);
+    }
+    this.confirmarSalida.set(true);
+    setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    return new Promise<boolean>((resolve) => {
+      this.resolverSalida = resolve;
+    });
+  }
+  guardarYSalir() {
+    const form = this.editando() ? this.formHistorial() : this.formBorrado();
+    this.esperandoGuardado = true;
+    if (!form?.enviar()) {
+      this.esperandoGuardado = false;
+      this.confirmarSalida.set(false);
+      this.resolverSalida?.(false);
+      this.resolverSalida = null;
+      this.accionPendiente = null;
+    }
+  }
+  descartarYSalir() {
+    this.confirmarSalida.set(false);
+    this.editando.set(false);
+    this.registroEditando.set(null);
+    this.borrando.set(null);
+    this.resolverSalida?.(true);
+    this.resolverSalida = null;
+    const accion = this.accionPendiente;
+    this.accionPendiente = null;
+    accion?.();
+  }
+  seguirEditando() {
+    this.confirmarSalida.set(false);
+    this.resolverSalida?.(false);
+    this.resolverSalida = null;
+    this.accionPendiente = null;
+  }
+  private completarSalidaSiPendiente() {
+    if (!this.esperandoGuardado) return;
+    this.esperandoGuardado = false;
+    this.confirmarSalida.set(false);
+    const accion = this.accionPendiente;
+    this.accionPendiente = null;
+    const resolve = this.resolverSalida;
+    this.resolverSalida = null;
+    if (this.error()) {
+      resolve?.(false);
+      return;
+    }
+    resolve?.(true);
+    accion?.();
+  }
   readonly pesos = computed(() =>
     this.registros()
       .filter((r) => r.clase === 'pesos')
@@ -237,6 +439,7 @@ export class HistorialComponent extends PaginaApi implements OnInit {
     this.pesos().map((r) => ({
       etiqueta: r.fecha || '',
       valores: [Number(r['peso_kg'] ?? parseFloat(r.titulo)) || 0],
+      editable: r.puede_editar,
     })),
   );
   readonly filtrados = computed(() =>
@@ -245,7 +448,9 @@ export class HistorialComponent extends PaginaApi implements OnInit {
     ),
   );
   readonly editando = signal(false);
+  readonly selectorNuevo = signal(false);
   readonly borrando = signal<RegistroSanitario | null>(null);
+  readonly registroEditando = signal<RegistroSanitario | null>(null);
   readonly tipos = tiposHistorial;
   tipo = 'consultas';
   registroId = 0;
@@ -287,13 +492,29 @@ export class HistorialComponent extends PaginaApi implements OnInit {
     this.borrando.set(null);
     void this.ejecutar(() => this.cargar());
   }
+  semantica(clase: string) {
+    if (clase === 'consultas' || clase === 'vacunas') return 'historial';
+    if (clase === 'desparasitaciones' || clase === 'pesos') return 'tratamientos';
+    if (clase === 'alergias') return 'emergencia';
+    return 'marca';
+  }
   etiqueta(tipo: string) {
     return this.tipos.find((t) => t.valor === tipo)?.etiqueta ?? tipo;
+  }
+  alPulsarAnadir() {
+    const tipo = this.filtro();
+    if (tipo) {
+      this.selectorNuevo.set(false);
+      this.nuevo(tipo);
+      return;
+    }
+    this.selectorNuevo.set(!this.selectorNuevo());
   }
   nuevo(tipo: string) {
     this.tipo = tipo;
     this.registroId = 0;
     this.siguienteId = 0;
+    this.registroEditando.set(null);
     this.campos = camposHistorial(tipo);
     const hoy = fechaLocal();
     this.valores = {
@@ -304,12 +525,15 @@ export class HistorialComponent extends PaginaApi implements OnInit {
       fecha_otro: hoy,
       fecha_archivo: hoy,
     };
+    this.borrando.set(null);
     this.editando.set(true);
     this.error.set('');
+    setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
   editar(r: RegistroSanitario) {
     this.nuevo(r.clase);
     this.registroId = r.id;
+    this.registroEditando.set(r);
     this.valores = formularioDe(r);
     this.campos = [...this.campos, ...this.campoMotivo];
   }
@@ -351,7 +575,9 @@ export class HistorialComponent extends PaginaApi implements OnInit {
       else if (this.registroId) ruta += `/${this.registroId}`;
       await this.api.enviar(this.registroId ? 'PATCH' : 'POST', ruta, d);
       this.editando.set(false);
+      this.registroEditando.set(null);
       await this.cargar();
+      this.completarSalidaSiPendiente();
     }, 'Registro guardado.');
   }
   eliminar(d: DatosFormulario) {
@@ -364,6 +590,7 @@ export class HistorialComponent extends PaginaApi implements OnInit {
       );
       this.borrando.set(null);
       await this.cargar();
+      this.completarSalidaSiPendiente();
     }, 'Registro eliminado.');
   }
 }

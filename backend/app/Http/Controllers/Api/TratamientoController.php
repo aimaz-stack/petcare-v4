@@ -115,7 +115,7 @@ class TratamientoController
             $datos = $request->validate([
                 'version_tratamiento_id' => 'required|integer|min:1',
                 'fecha_hora_programada' => ['required', 'date', $this->instante()],
-                'estado' => 'required|in:administrada,omitida',
+                'estado' => 'required|in:administrada,omitida,leida',
                 'fecha_hora_real' => ['exclude_unless:estado,administrada', 'required', 'date', $this->instante(), 'before_or_equal:now'],
                 'cantidad_real' => 'nullable|numeric|decimal:0,3|between:0.001,999999',
                 'unidad_real' => 'nullable|string|max:50',
@@ -156,7 +156,9 @@ class TratamientoController
                 $this->invalido('unidad_real', 'Usa la unidad del medicamento.');
             }
             // Una resolución anterior al inventario inicial ya está incluida en ese saldo.
-            $descuenta = $t->saldo_miles !== null && ($previa === null || $previa->consumo_miles !== null);
+            // Marcar como leída nunca descuenta stock ni marca la dosis como administrada.
+            $esLeida = $datos['estado'] === 'leida';
+            $descuenta = ! $esLeida && $t->saldo_miles !== null && ($previa === null || $previa->consumo_miles !== null);
             $consumo = $descuenta ? $this->miles($cantidad ?? 0) : null;
             $delta = ($previa?->consumo_miles ?? 0) - ($consumo ?? 0);
             if ($descuenta && $t->saldo_miles + $delta < 0) {
@@ -172,7 +174,7 @@ class TratamientoController
                     'realizado_por_nombre' => $administrada ? ($datos['realizado_por_nombre'] ?? null) : null,
                     'realizado_por_usuario_id' => $administrada && empty($datos['realizado_por_nombre']) ? $request->user()->id : null,
                     'observaciones' => $datos['observaciones'] ?? null,
-                    'motivo_omision' => $administrada ? null : ($datos['motivo_omision'] ?? null),
+                    'motivo_omision' => $administrada ? null : ($datos['motivo_omision'] ?? ($esLeida ? 'No administrada (leída)' : null)),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ];
             if ($previa) {

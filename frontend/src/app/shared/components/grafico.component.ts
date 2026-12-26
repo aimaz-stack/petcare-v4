@@ -1,9 +1,10 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { TraducirPipe } from '../pipes/traducir.pipe';
 
 export interface FilaGrafico {
   etiqueta: string;
   valores: number[];
+  editable?: boolean;
 }
 const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c'];
 
@@ -12,8 +13,11 @@ const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c
   imports: [TraducirPipe],
   template: `
     <figure class="panel grafico">
-      <figcaption>
+      <figcaption class="cabecera-grafico">
         <h2>{{ titulo() | traducir }}</h2>
+        @if (destacado()) {
+          <strong class="valor-destacado-grafico">{{ destacado() }}</strong>
+        }
       </figcaption>
       @if (nota()) {
         <p>{{ nota() | traducir }}</p>
@@ -57,16 +61,26 @@ const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c
           }
           @case ('linea') {
             <div aria-hidden="true">
-              <svg class="linea-grafico" viewBox="0 0 360 128">
-                @for (nivel of [12, 64, 116]; track nivel) {
+              <svg class="linea-grafico" viewBox="0 0 360 144">
+                @for (nivel of [26, 74, 122]; track nivel; let idx = $index) {
                   <line
-                    x1="13"
-                    x2="347"
+                    x1="30"
+                    x2="348"
                     [attr.y1]="nivel"
                     [attr.y2]="nivel"
                     stroke="currentColor"
-                    opacity=".22"
+                    opacity=".2"
                   />
+                  <text
+                    x="26"
+                    [attr.y]="nivel + 3"
+                    text-anchor="end"
+                    font-size="9"
+                    fill="currentColor"
+                    opacity=".65"
+                  >
+                    {{ idx === 0 ? maximo() : idx === 1 ? mitadMaximo() : 0 }}
+                  </text>
                 }
                 <g class="trazado-grafico">
                   @for (nombre of series(); track nombre; let i = $index) {
@@ -81,16 +95,30 @@ const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c
                       <circle
                         [attr.cx]="x(j)"
                         [attr.cy]="y(f.valores[i])"
-                        r="3"
+                        r="4"
                         [attr.fill]="color(i)"
                       />
+                      @if (mostrarValorPunto(j)) {
+                        <text
+                          [attr.x]="x(j)"
+                          [attr.y]="y(f.valores[i]) - 9"
+                          text-anchor="middle"
+                          font-size="10"
+                          font-weight="700"
+                          fill="currentColor"
+                        >
+                          {{ f.valores[i] }}
+                        </text>
+                      }
                     }
                   }
                 </g>
               </svg>
               <div class="extremos-grafico">
-                <small>{{ filas()[0].etiqueta }}</small
-                ><small>{{ filas().at(-1)?.etiqueta }}</small>
+                <small>{{ filas()[0].etiqueta }}</small>
+                @if (filas().length > 1) {
+                  <small>{{ filas().at(-1)?.etiqueta }}</small>
+                }
               </div>
             </div>
           }
@@ -106,7 +134,7 @@ const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c
           </ul>
         }
         <details>
-          <summary>{{ 'Ver datos del gráfico' | traducir }}</summary>
+          <summary>{{ etiquetaDatos() | traducir }}</summary>
           <table>
             <thead>
               <tr>
@@ -114,14 +142,68 @@ const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c
                 @for (s of series(); track s) {
                   <th scope="col">{{ s | traducir }}</th>
                 }
+                @if (editable()) {
+                  <th scope="col" class="col-acciones"></th>
+                }
               </tr>
             </thead>
             <tbody>
-              @for (f of filas(); track $index) {
+              @for (f of filas(); track $index; let i = $index) {
                 <tr>
                   <th scope="row">{{ f.etiqueta }}</th>
                   @for (v of f.valores; track $index) {
                     <td>{{ v }}</td>
+                  }
+                  @if (editable()) {
+                    <td class="celda-acciones-grafico">
+                      @if (f.editable !== false) {
+                        <div class="acciones-grafico-wrap">
+                          <button
+                            type="button"
+                            class="boton pequeno"
+                            style="padding: 6px 8px; min-height: 32px"
+                            [attr.aria-label]="'Editar' | traducir"
+                            [attr.aria-expanded]="menuFila() === i"
+                            (click)="menuFila.set(menuFila() === i ? null : i)"
+                          >
+                            <svg
+                              aria-hidden="true"
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <path d="M12 20h9" />
+                              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                            </svg>
+                          </button>
+                          @if (menuFila() === i) {
+                            <div class="menu-acciones-grafico" role="menu">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                class="boton pequeno"
+                                (click)="menuFila.set(null); editarFila.emit(i)"
+                              >
+                                {{ 'Corregir' | traducir }}
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                class="boton pequeno peligro"
+                                (click)="menuFila.set(null); eliminarFila.emit(i)"
+                              >
+                                {{ 'Eliminar' | traducir }}
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </td>
                   }
                 </tr>
               }
@@ -137,6 +219,19 @@ const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c
     .grafico {
       margin: 0;
       height: 100%;
+    }
+    .cabecera-grafico {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .valor-destacado-grafico {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--color-marca, #1e5641);
     }
     .donut-distribucion {
       display: flex;
@@ -229,6 +324,31 @@ const colores = ['#378366', '#ad6540', '#6c70b3', '#64819a', '#b16e90', '#68843c
       border-bottom: 1px solid var(--borde);
       overflow-wrap: anywhere;
     }
+    .col-acciones,
+    .celda-acciones-grafico {
+      width: 1%;
+      white-space: nowrap;
+      text-align: right;
+    }
+    .acciones-grafico-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .menu-acciones-grafico {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 4px);
+      z-index: 20;
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      background: var(--fondo-panel, #fff);
+      border: 1px solid var(--borde, #dce4dc);
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(25, 42, 35, 0.14);
+    }
     @media (prefers-reduced-motion: no-preference) {
       .grafico {
         animation: 0.26s var(--movimiento-suave, ease-out) both grafico-entra;
@@ -291,6 +411,12 @@ export class GraficoComponent {
   readonly nota = input('');
   readonly filas = input.required<FilaGrafico[]>();
   readonly series = input.required<string[]>();
+  readonly etiquetaDatos = input('Ver datos del gráfico');
+  readonly destacado = input('');
+  readonly editable = input(false);
+  readonly editarFila = output<number>();
+  readonly eliminarFila = output<number>();
+  readonly menuFila = signal<number | null>(null);
   readonly total = computed(() => this.filas().reduce((s, f) => s + (f.valores[0] ?? 0), 0));
   readonly hayValores = computed(() => this.filas().some((f) => f.valores.some((v) => v > 0)));
   readonly maximo = computed(() =>
@@ -314,10 +440,19 @@ export class GraficoComponent {
     return colores[i % colores.length];
   }
   x(i: number) {
-    return 13 + (i * 334) / Math.max(1, this.filas().length - 1);
+    if (this.filas().length <= 1) return 189;
+    return 36 + (i * 308) / (this.filas().length - 1);
   }
   y(valor: number) {
-    return 116 - ((valor ?? 0) * 104) / this.maximo();
+    return 122 - ((valor ?? 0) * 96) / this.maximo();
+  }
+  mitadMaximo() {
+    return Math.round((this.maximo() / 2) * 10) / 10;
+  }
+  mostrarValorPunto(i: number) {
+    const n = this.filas().length;
+    if (n <= 8) return true;
+    return i === 0 || i === n - 1 || i % Math.ceil(n / 6) === 0;
   }
   puntos(serie: number) {
     return this.filas()
